@@ -4,6 +4,9 @@ import { byKey } from '../templates.js';
 import { ORDER, HORIZON, pond, inPond } from './scene.js';
 
 const SEG = 28;
+let SCENE = 'winter';
+export const setSceneName = (n) => { SCENE = n; };
+const angWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -48,6 +51,29 @@ export const RIGS = {
     if (x < 238 && y > 240 && y < 500) [x, y] = rot(x, y, 224, 282, p.flipper * 0.55 * smooth(238, 200, x));
     if (y > 585) { const lift = x > 350 ? Math.max(0, p.foot) : Math.max(0, -p.foot); y -= lift * 16 * smooth(585, 625, y); }
     return rot(x, y, 350, 650, p.waddle);
+  },
+  goose(x, y, p) {
+    const sy = 430; // shoulder line (box units)
+    if (y < sy + 12) {
+      const w = smooth(sy + 12, sy - 14, y), f = p.flapF ?? 1;
+      y = lerp(y, sy + (y - sy) * f, w);
+      x = lerp(x, 380 + (x - 380) * (0.85 + 0.15 * f), w);
+    }
+    if (x > 560) y += Math.sin(p.t * 2.4) * 3 * smooth(560, 640, x);
+    return [x, y];
+  },
+  lantern(x, y, p) {
+    if (y > 592) {
+      const k = smooth(592, 612, y);
+      x = 350 + (x - 350) * (1 + 0.1 * k * Math.sin(p.t * 13));
+      y = 600 + (y - 600) * (1 + 0.14 * k * Math.sin(p.t * 9 + 1));
+    }
+    x = 350 + (x - 350) * (1 + 0.012 * Math.sin(p.t * 1.7));
+    return rot(x, y, 350, 90, p.sway || 0);
+  },
+  snowflake(x, y, p) {
+    const s = 1 + 0.025 * Math.sin(p.t * 1.3);
+    return [350 + (x - 350) * s, 350 + (y - 350) * s];
   },
   skater(x, y, p) {
     if (x < 325 && y > 385) [x, y] = rot(x, y, 318, 402, p.leg * 0.25 * smooth(330, 295, x) * smooth(385, 415, y));
@@ -117,6 +143,7 @@ export async function loadCanvas(url) {
 export function depthScale(y) { return lerp(1.12, 0.58, clamp(y / HORIZON)); }
 
 export function randomSpot(key, W) {
+  if (SCENE === 'sky') return { x: rand(0.1, 0.9) * W, y: rand(110, 890) };
   if (key === 'owl') return { x: rand(0.12, 0.88) * W, y: rand(560, 860) };
   if (key === 'skater') {
     const ang = rand(0, TAU), k = rand(0.45, 0.8), p = pond(W);
@@ -178,6 +205,13 @@ export class Creature {
     this.state = 'idle'; this.stateT = 0; this.timer = 0;
     this.trailT = 0;
     this.dead = false;
+    this.sky = SCENE === 'sky';
+    this.depth = rand(0.72, 1.12); // sky scene: nearer creatures are bigger and drawn on top
+    this.seed = rand(0, 100);
+    this.spin = rand(0.2, 0.45) * (Math.random() < 0.5 ? -1 : 1);
+    this.followers = { '-1': null, '1': null };
+    this.baseHalo = this.key === 'lantern' ? 0.22 : 0.07;
+    if (this.key === 'lantern') this.halo.material.color.setRGB(1, 0.62, 0.28);
   }
 
   get W() { return this.world.W; }
@@ -188,7 +222,15 @@ export class Creature {
     this.x = spot.x; this.y = spot.y;
     this.sizeMul = 1;
     this.opacityTarget = 1;
-    this.haloAmt = 0.07;
+    this.haloAmt = this.baseHalo;
+    if (this.sky && this.key !== 'owl') {
+      this.target = randomSpot(this.key, this.W);
+      const a = rand(0, TAU);
+      this.vx = Math.cos(a) * 40; this.vy = Math.sin(a) * 40;
+      if (this.key === 'goose') { this.setState('fly'); this.joinFlock(); } else this.setState('drift');
+      this.updateSize();
+      return;
+    }
     if (this.key === 'owl') { this.target = randomSpot('owl', this.W); this.setState('fly', rand(12, 35)); this.vx = rand(-60, 60); }
     else if (this.key === 'skater') {
       const p = pond(this.W);
@@ -200,7 +242,15 @@ export class Creature {
     this.updateSize();
   }
 
+  // Resting size at a habitat spot (used when an arrival shrinks into place).
+  sizeAt(spot) {
+    if (this.sky) return this.tpl.world * this.depth;
+    if (this.key === 'owl') return this.tpl.world;
+    return this.tpl.world * depthScale(spot.y);
+  }
+
   updateSize() {
+    if (this.sky) { this.size = this.tpl.world * this.depth; return; }
     if (this.key === 'owl') this.size = this.tpl.world * (this.state === 'perch' ? 0.72 : 1);
     else this.size = this.tpl.world * depthScale(this.y);
   }
@@ -211,6 +261,13 @@ export class Creature {
     if (this.state === 'gone') { this.dispose(); return; }
     this.releasePerch();
     if (this.key === 'skater') { this.setState('leave'); this.opacityTarget = 0; return; }
+    this.leaveFlock();
+    if (this.sky) { // fly out past the nearest edge
+      const dx = this.x - this.W / 2, dy = this.y - 500, d = Math.hypot(dx, dy) || 1;
+      this.target = { x: this.W / 2 + (dx / d) * this.W * 1.2, y: 500 + (dy / d) * this.W * 1.2 };
+      this.setState('leave');
+      return;
+    }
     const side = this.x < this.W / 2 ? -1 : 1;
     this.target = this.key === 'owl' ? { x: this.x + side * 900, y: 1250 } : { x: side < 0 ? -250 : this.W + 250, y: this.y };
     this.setState('leave');
@@ -220,7 +277,8 @@ export class Creature {
     if (this.state === 'arrive' || this.state === 'leave' || this.dead) return;
     this.releasePerch();
     this.setState('launch');
-    this.vy = 40; this.burstY = rand(640, 900);
+    this.leaveFlock();
+    this.vy = 40; this.burstY = this.sky ? this.y + rand(120, 260) : rand(640, 900);
   }
 
   respawn() {
@@ -245,7 +303,7 @@ export class Creature {
     else this[this.key](dt);
 
     if (this.state === 'leave') {
-      const off = this.x < -300 || this.x > this.W + 300 || this.y > 1200;
+      const off = this.x < -300 || this.x > this.W + 300 || this.y > 1250 || this.y < -300;
       if (off || (this.opacityTarget === 0 && this.opacity < 0.01)) this.dispose();
     }
 
@@ -259,15 +317,16 @@ export class Creature {
 
   applyTransform() {
     const s = this.size * this.sizeMul;
-    const flip = this.key === 'deer' || this.key === 'skater' ? this.fx : 1;
+    const flip = this.key === 'deer' || this.key === 'skater' || this.key === 'goose' ? this.fx : 1;
     this.root.position.set(this.x, this.y + this.hop, 0);
     this.root.scale.set(s * flip * this.spinX || 0.0001, s, 1);
     this.root.rotation.z = this.rotZ;
     this.mat.uniforms.uOpacity.value = this.opacity;
     this.mat.uniforms.uGlow.value = this.glow;
-    this.halo.material.opacity = this.haloAmt * this.opacity;
+    this.halo.material.opacity = this.haloAmt * this.opacity * (this.key === 'lantern' ? 0.8 + 0.4 * Math.sin(this.pose.t * 2.1 + this.seed) : 1);
     let order;
     if (this.state === 'arrive') order = ORDER.arrival;
+    else if (this.sky) order = ORDER.ground + this.depth * 300 + (this.state === 'launch' ? 400 : 0);
     else if (this.key === 'owl' || this.state === 'launch') order = this.state === 'perch' ? ORDER.perched : ORDER.flying;
     else order = ORDER.ground + (500 - this.y);
     this.mesh.renderOrder = order; this.halo.renderOrder = order - 0.5;
@@ -310,6 +369,8 @@ export class Creature {
     if (this.key === 'deer') { p.walk += dt * TAU * 1.1; p.walkAmt = 0.8; p.graze = 0; p.bob = Math.sin(p.walk * 2) * 3; p.tail = Math.sin(p.t * 9) * 0.3; }
     if (this.key === 'penguin') { const ph = p.t * TAU * 1.6; p.waddle = Math.sin(ph) * 0.1; p.foot = Math.sin(ph); p.flipper = 0.45 + 0.45 * Math.sin(p.t * TAU * 2.2); }
     if (this.key === 'skater') { p.leg = 0.6 + 0.4 * Math.sin(p.t * 1.6); p.arm = Math.sin(p.t * 1.3) * 0.7; }
+    if (this.key === 'goose') { p.flapPhase += dt * TAU * 1.2; p.flapF = 0.6 + 0.4 * Math.sin(p.flapPhase); }
+    if (this.key === 'lantern') { p.sway = Math.sin(p.t * 0.9) * 0.06; }
   }
 
   doLaunch(dt) {
@@ -360,7 +421,7 @@ export class Creature {
     const ax = (dx / d) * speed - this.vx, ay = (dy / d) * speed - this.vy;
     this.vx += ax * Math.min(1, dt * 1.1); this.vy += ay * Math.min(1, dt * 1.1);
     this.x += this.vx * dt; this.y += this.vy * dt;
-    this.size = approach(this.size, this.tpl.world, 2, dt);
+    this.size = approach(this.size, this.tpl.world * (this.sky ? this.depth : 1), 2, dt);
     p.fold = approach(p.fold, 0, 4, dt);
     p.tilt = approach(p.tilt, 0, 3, dt);
     if (Math.random() < dt * 0.15) this.gliding = !this.gliding;
@@ -437,6 +498,81 @@ export class Creature {
       this.hop = 0;
       if (this.timer < 0) { this.target = randomSpot('penguin', this.W); this.setState('waddle'); }
     }
+  }
+
+  // Gentle wandering steering used by lanterns and snowflakes (and anything leaving the sky).
+  drift(dt, speed) {
+    if (this.state !== 'leave' && (!this.target || Math.hypot(this.target.x - this.x, this.target.y - this.y) < 60)) this.target = randomSpot(this.key, this.W);
+    const dx = this.target.x - this.x, dy = this.target.y - this.y, d = Math.hypot(dx, dy) || 1;
+    const sp = this.state === 'leave' ? speed * 4 : speed;
+    this.vx += ((dx / d) * sp - this.vx) * Math.min(1, dt * 0.35);
+    this.vy += ((dy / d) * sp - this.vy) * Math.min(1, dt * 0.35);
+    this.x += this.vx * dt; this.y += this.vy * dt;
+  }
+
+  lantern(dt) {
+    const p = this.pose;
+    p.sway = Math.sin(p.t * 0.8 + this.seed) * 0.07;
+    this.glow = 0.03 + 0.03 * Math.sin(p.t * 2.1 + this.seed);
+    this.rotZ = approach(this.rotZ, 0, 2, dt);
+    this.drift(dt, 20 * this.depth);
+  }
+
+  snowflake(dt) {
+    this.rotZ += this.spin * dt;
+    this.drift(dt, 28 * this.depth);
+  }
+
+  // V formations: each goose follows a leader, offset behind and to one side.
+  joinFlock() {
+    this.leaveFlock();
+    const depthOf = (g) => { let n = 0; while (g.leader && n < 10) { g = g.leader; n++; } return n; };
+    const geese = this.world.creatures.filter((g) => g !== this && g.key === 'goose' && !g.dead && g.state === 'fly');
+    for (const g of geese.sort(() => Math.random() - 0.5)) {
+      if (depthOf(g) >= 3) continue;
+      const sides = g.leader ? [g.side] : [-1, 1];
+      const side = sides.find((sd) => !g.followers[sd]);
+      if (side === undefined) continue;
+      this.leader = g; this.side = side; g.followers[side] = this;
+      return;
+    }
+  }
+  leaveFlock() {
+    if (this.leader) { if (this.leader.followers[this.side] === this) this.leader.followers[this.side] = null; this.leader = null; }
+  }
+
+  goose(dt) {
+    const p = this.pose;
+    if (Math.random() < dt * 0.1) this.gliding = !this.gliding;
+    p.flapAmp = approach(p.flapAmp, this.gliding ? 0.25 : 1, 2, dt);
+    p.flapPhase += dt * TAU * (this.gliding ? 1.1 : 2.2);
+    p.flapF = 0.6 + 0.4 * Math.sin(p.flapPhase) * p.flapAmp;
+    const L = this.leader;
+    if (L && (L.dead || L.state !== 'fly')) this.leaveFlock();
+    let dvx, dvy;
+    if (this.state === 'leave') {
+      const dx = this.target.x - this.x, dy = this.target.y - this.y, d = Math.hypot(dx, dy) || 1;
+      dvx = (dx / d) * 220; dvy = (dy / d) * 220;
+    } else if (this.leader) {
+      const h = this.leader.heading ?? 0, back = this.size * 0.7, lat = this.size * 0.5 * this.side;
+      const tx = this.leader.x - Math.cos(h) * back - Math.sin(h) * lat;
+      const ty = this.leader.y - Math.sin(h) * back + Math.cos(h) * lat;
+      dvx = this.leader.vx + (tx - this.x) * 1.6; dvy = this.leader.vy + (ty - this.y) * 1.6;
+      const sp = Math.hypot(dvx, dvy); if (sp > 220) { dvx *= 220 / sp; dvy *= 220 / sp; }
+    } else {
+      if (!this.target || Math.hypot(this.target.x - this.x, this.target.y - this.y) < 90) this.target = randomSpot('goose', this.W);
+      const dx = this.target.x - this.x, dy = this.target.y - this.y, d = Math.hypot(dx, dy) || 1;
+      dvx = (dx / d) * 105; dvy = (dy / d) * 105;
+    }
+    const k = Math.min(1, dt * (this.leader ? 3 : 0.8));
+    this.vx += (dvx - this.vx) * k; this.vy += (dvy - this.vy) * k;
+    this.x += this.vx * dt; this.y += this.vy * dt;
+    if (Math.hypot(this.vx, this.vy) > 8) this.heading = Math.atan2(this.vy, this.vx);
+    const h = this.heading ?? 0;
+    this.facing = Math.cos(h) >= 0 ? 1 : -1;
+    const want = this.facing > 0 ? h : angWrap(h - Math.PI);
+    this.rotZ += angWrap(want - this.rotZ) * Math.min(1, dt * 4);
+    this.hop = Math.sin(p.flapPhase - 0.8) * 3 * p.flapAmp;
   }
 
   skater(dt) {

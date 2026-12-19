@@ -143,7 +143,90 @@ const SKATER = {
   dots: [[424, 198, 5]],
 };
 
-export const TEMPLATES = [OWL, DEER, PENGUIN, SKATER];
+// Offset every absolute coordinate pair in an M/L/C/Q/Z path.
+const shift = (d, dx, dy) => { let i = 0; return d.replace(/-?\d+(\.\d+)?/g, (n) => String(+n + (i++ % 2 ? dy : dx))); };
+const shifted = (t, dx, dy) => ({
+  ...t,
+  layers: t.layers.map((l) => (l.shape ? { shape: shift(l.shape, dx, dy) } : { tubes: l.tubes.map((u) => ({ ...u, d: shift(u.d, dx, dy) })) })),
+  details: t.details.map((d) => shift(d, dx, dy)),
+  dots: t.dots.map(([x, y, r]) => [x + dx, y + dy, r]),
+  ground: t.ground + dy,
+});
+
+// ---------------------------------------------------------------- Snow goose (side view, flying right)
+const GOOSE = {
+  id: 4, key: 'goose', label: 'Snow Goose', title: 'Draw a Snow Goose',
+  blurb: 'Colour your goose. It will fly across the night sky with its flock.',
+  world: 240, ground: 390,
+  layers: [
+    { shape: 'M 330 336 C 335 245 352 160 380 80 C 402 160 418 245 428 336 Z' }, // far wing
+    { shape: `M 286 352 C 240 262 170 160 70 60 Q 126 62 156 92 Q 178 74 210 96
+      Q 232 82 258 108 Q 284 98 304 130 Q 334 128 350 166 C 376 228 404 290 436 350 Z` }, // near wing
+    { shape: `M 118 400 L 190 368 C 262 326 400 318 478 346 C 512 322 540 296 574 290
+      C 606 276 640 282 652 306 L 692 326 L 652 346 C 626 354 604 354 584 362
+      C 546 384 516 430 448 452 C 358 478 252 466 192 430 Z` }, // body, neck, head
+  ],
+  details: [
+    'M 292 344 L 156 92 M 314 344 L 210 96 M 336 344 L 258 108 M 358 344 L 304 130',
+    'M 652 326 L 680 326',
+    'M 190 392 L 140 400 M 194 412 L 150 410',
+    'M 400 424 Q 450 414 500 388',
+  ],
+  dots: [[622, 304, 7]],
+};
+
+// ---------------------------------------------------------------- Wish lantern (paper sky lantern)
+const LANTERN = {
+  id: 5, key: 'lantern', label: 'Wish Lantern', title: 'Draw a Wish Lantern',
+  blurb: 'Write a wish for the new year on your lantern, then decorate it.',
+  world: 180, ground: 350,
+  layers: [
+    { tubes: [{ d: 'M 244 578 L 338 636', w: 5 }, { d: 'M 456 578 L 362 636', w: 5 }] }, // wires
+    { shape: 'M 172 112 Q 350 56 528 112 C 550 250 524 420 482 560 Q 350 592 218 560 C 176 420 150 250 172 112 Z' },
+    { shape: 'M 220 556 Q 350 588 480 556 L 478 578 Q 350 610 222 578 Z' }, // rim
+    { shape: 'M 350 600 C 326 626 330 656 350 668 C 370 656 374 626 350 600 Z' }, // flame
+  ],
+  details: [
+    'M 264 96 C 250 250 256 420 286 568 M 436 96 C 450 250 444 420 414 568',
+    'M 180 172 Q 350 140 520 172',
+    'M 350 628 C 342 640 344 652 350 656 C 356 652 358 640 350 628',
+  ],
+  dots: [],
+};
+
+// ---------------------------------------------------------------- Snowflake (six thick arms)
+const flakeTubes = [];
+for (let k = 0; k < 6; k++) {
+  const a = (k * Math.PI) / 3 - Math.PI / 2;
+  const at = (r, da = 0) => [350 + Math.cos(a + da) * r, 350 + Math.sin(a + da) * r];
+  const P = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+  const [tx, ty] = at(282);
+  flakeTubes.push({ d: `M 350 350 L ${P(tx, ty)}`, w: 36 });
+  for (const [r, len, w] of [[160, 92, 26], [238, 50, 20]]) {
+    const [bx, by] = at(r);
+    for (const s of [-1, 1]) {
+      const b = a + s * 0.9;
+      flakeTubes.push({ d: `M ${P(bx, by)} L ${P(bx + Math.cos(b) * len, by + Math.sin(b) * len)}`, w });
+    }
+  }
+}
+const hex = (r) => 'M ' + [0, 1, 2, 3, 4, 5].map((k) => {
+  const a = (k * Math.PI) / 3 - Math.PI / 2;
+  return `${(350 + Math.cos(a) * r).toFixed(1)} ${(350 + Math.sin(a) * r).toFixed(1)}`;
+}).join(' L ') + ' Z';
+const SNOWFLAKE = {
+  id: 6, key: 'snowflake', label: 'Snowflake', title: 'Draw a Snowflake',
+  blurb: 'No two are alike. Make yours one of a kind, and it will drift through the sky.',
+  world: 170, ground: 350,
+  layers: [{ tubes: flakeTubes }, { shape: hex(74) }],
+  details: [hex(40)],
+  dots: [],
+};
+
+const GOOSE_C = shifted(GOOSE, 0, 90); // centre it in the box
+export const GOOSE_SHOULDER_Y = 340 + 90;
+
+export const TEMPLATES = [OWL, DEER, PENGUIN, SKATER, GOOSE_C, LANTERN, SNOWFLAKE];
 export const byKey = Object.fromEntries(TEMPLATES.map((t) => [t.key, t]));
 
 // ---------------------------------------------------------------- Rendering helpers (canvas)

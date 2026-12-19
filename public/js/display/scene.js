@@ -10,7 +10,7 @@ export const hillY = (x) => HORIZON + 22 * Math.sin(x * 0.0031 + 2.0) + 14 * Mat
 export const pond = (W) => ({ cx: W * 0.5, cy: 178, rx: W * 0.27, ry: 88 });
 export const inPond = (W, x, y, grow = 1) => { const p = pond(W); return ((x - p.cx) / (p.rx * grow)) ** 2 + ((y - p.cy) / (p.ry * grow)) ** 2 < 1; };
 
-const COMMON_GLSL = /* glsl */`
+export const COMMON_GLSL = /* glsl */`
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -118,13 +118,13 @@ const BG_FRAG = /* glsl */`
   }
 `;
 
-const WORLD_VERT = /* glsl */`
+export const WORLD_VERT = /* glsl */`
   varying vec2 vPos;
   void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vPos = wp.xy; gl_Position = projectionMatrix * viewMatrix * wp; }
 `;
 
 // ------------------------------------------------------------------ pine trees (canvas textures)
-function makePine({ w = 256, h = 512, tiers = 7, seed = 1, snow = 1, dark = '#04101a', mid = '#0b2231' } = {}) {
+export function makePine({ w = 256, h = 512, tiers = 7, seed = 1, snow = 1, dark = '#04101a', mid = '#0b2231' } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -170,7 +170,7 @@ function makePine({ w = 256, h = 512, tiers = 7, seed = 1, snow = 1, dark = '#04
   return { tex, perches, aspect: w / h };
 }
 
-function spriteMesh(tex, w, h, order, tint = 0xffffff) {
+export function spriteMesh(tex, w, h, order, tint = 0xffffff) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, color: tint }));
   m.renderOrder = order;
   return m;

@@ -7,6 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { SCENES, DEFAULT_SCENE } from './public/js/scenes.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const HTTP_PORT = Number(process.env.PORT || 8080);
@@ -29,6 +30,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 let scans = [];
 try { scans = JSON.parse(fs.readFileSync(INDEX, 'utf8')); } catch { scans = []; }
 const saveIndex = () => fs.writeFileSync(INDEX, JSON.stringify(scans, null, 1));
+const SETTINGS = path.join(SCANS, 'settings.json');
+let settings = { scene: DEFAULT_SCENE };
+try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS, 'utf8')) }; } catch { /* first run */ }
 
 // ------------------------------------------------------------------ live events (Server-Sent Events)
 const clients = new Set();
@@ -79,6 +83,16 @@ async function handle(req, res) {
     }
     if (p === '/api/info') return json(res, 200, { ips: lanIPs(), httpPort: HTTP_PORT, httpsPort: HTTPS_PORT });
     if (p === '/api/scans' && req.method === 'GET') return json(res, 200, scans);
+    if (p === '/api/settings' && req.method === 'GET') return json(res, 200, settings);
+    if (p === '/api/settings' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      if (body.scene && !SCENES[body.scene]) return json(res, 400, { error: 'unknown scene' });
+      settings = { ...settings, ...(body.scene ? { scene: body.scene } : {}) };
+      fs.writeFileSync(SETTINGS, JSON.stringify(settings, null, 1));
+      broadcast('settings', settings);
+      console.log(`🎬 scene: ${SCENES[settings.scene].label}`);
+      return json(res, 200, { ...settings, displays: clients.size });
+    }
     if (p === '/api/scan' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
       const img = dataUrlToBuffer(body.image);

@@ -1,8 +1,15 @@
 # ❄️ Winter Wonderland: an NYE drawing projection
 
 A teamLab-style party installation. Guests colour in a printed creature, hold it up to a webcam, and watch it
-come alive on a projected winter night: owls soar and perch in the pines, deer wander and graze, party
-penguins waddle and hop, and ice skaters glide and spin across a frozen pond.
+come alive in a projected winter night. There are two scenes, and you can switch between them or run both at once:
+
+- **Winter Wonderland** (for a wall): owls soar and perch in the pines, deer wander and graze, party penguins
+  waddle and hop, and ice skaters glide and spin across a frozen pond.
+- **Night Sky** (for the ceiling): you're lying on your back in a snowy forest looking straight up. Owls, snow
+  geese flying in V formation, glowing wish lanterns and spinning snowflakes drift in every direction under an
+  aurora, with no "up", so it reads from anywhere in the room.
+
+It's New Year's and winter themed, not Christmas.
 
 At midnight there's a countdown, every creature launches into the sky and bursts into fireworks in the
 colours its guest used, "Happy New Year" lights up, and then everyone drifts back in.
@@ -15,11 +22,20 @@ Everything runs on your own wifi. Nothing is hosted on the internet.
 |---|---|
 | ![Arrival](docs/arrival.jpg) | ![Midnight fireworks](docs/midnight.jpg) |
 
+**Night Sky, for the ceiling:**
+
+![The ceiling scene](docs/sky.jpg)
+
+| A new drawing arrives | Midnight |
+|---|---|
+| ![Arrival](docs/sky-arrival.jpg) | ![Midnight on the ceiling](docs/sky-midnight.jpg) |
+
 ---
 
 ## What you need
 
-- **A laptop connected to the projector.** It runs the server and the scene.
+- **A laptop connected to the projector.** It runs the server and the scene. For both scenes at once, use two
+  projectors: a second display on the same laptop, or a browser on any other computer on the wifi.
 - **A second laptop with a webcam.** This is the scan station. A phone or tablet can upload photos instead (see below).
 - Both on **the same wifi network**.
 - [Node.js](https://nodejs.org) 18 or newer on the projector laptop.
@@ -50,19 +66,44 @@ npm start
 
 ## How to run the party
 
-### 1. Print the templates
+### 1. Choose a scene and print its templates
 
-Print [`templates.pdf`](templates.pdf), or open `http://localhost:8080/print` (which lets you print several copies of each).
+Open the control panel at `http://localhost:8080/` and click a scene (more on scenes below). Then print that
+scene's templates:
+
+| Scene | Creatures | Ready-to-print PDF |
+|---|---|---|
+| Winter Wonderland | Snowy Owl, Winter Deer, Party Penguin, Ice Skater | [`templates-winter.pdf`](templates-winter.pdf) |
+| Night Sky | Snowy Owl, Snow Goose, Wish Lantern, Snowflake | [`templates-sky.pdf`](templates-sky.pdf) |
+| Both | all seven | [`templates.pdf`](templates.pdf) |
+
+Or open `http://localhost:8080/print`, which lets you choose a scene and print several copies of each.
 
 - Print at **100% / "Actual size"** on US Letter.
 - **Don't trim the black corner squares.** That's how the scanner recognises which creature it is and
   straightens the page.
 
-![The four templates](docs/templates.jpg)
+![Winter Wonderland templates](docs/templates.jpg)
+![Night Sky templates](docs/templates-sky.jpg)
 
 ### 2. Start the projector
 
 On the projector laptop, open **`http://localhost:8080/display`** and press **F** for fullscreen.
+
+### Scenes: switching, or running two at once
+
+![Control panel](docs/control-panel.jpg)
+
+- **Switch scenes:** click a scene in the control panel. Every open display that isn't pinned reloads into
+  that scene within a second, and the choice is remembered across restarts.
+- **Two projectors at once** (for example the wall *and* the ceiling): open each scene's **Pinned display** link
+  (`/display?scene=winter` and `/display?scene=sky`) on its own projector. A pinned display ignores the switcher.
+- **Each scene only shows its own creatures.** A scanned deer appears on the Winter Wonderland display, a
+  wish lantern on the Night Sky display, and an owl on both. A scan made for a scene that isn't showing is still
+  saved, and appears when that scene is shown.
+- On the ceiling, point the projector straight up and let the image fill as much of the ceiling as you can.
+  Arrival titles and the countdown read from the projector's "bottom" edge, so put that edge toward where
+  most people stand.
 
 ### 3. Set up the scan station
 
@@ -123,6 +164,7 @@ and a flattened copy of the whole page.
 
 | Option | Example | Does |
 |---|---|---|
+| `scene` | `/display?scene=sky` | Pin this screen to a scene (`winter` or `sky`) |
 | `demo` | `/display?demo=12` | Start with 12 demo creatures (good for testing the projector) |
 | `cap` | `/display?cap=60` | Maximum creatures on the wall at once (default 40; the oldest leave first) |
 | `midnight` | `/display?midnight=2026-12-31T23:59:00` | Override when midnight is |
@@ -177,15 +219,23 @@ subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke s
 - **Deer:** four independently swinging legs, head dips to graze, tail flicks
 - **Penguin:** side-to-side waddle, alternating feet, flapping flippers, hops
 - **Ice skater:** glides on the pond, lifts the free leg, arms sway, scarf flutters, spins, leaves a sparkle trail
+- **Snow goose:** flapping wings, gliding, and V formations (each goose follows another, behind and to one side)
+- **Wish lantern:** sways, its flame flickers, and it glows with a warm halo as it drifts
+- **Snowflake:** slowly spins and drifts, gently "breathing"
 
-The backdrop (aurora, stars, moon, mountains, snowfield, frozen pond with aurora reflection) is a single
-fragment shader. Pine trees are drawn procedurally, snowfall is GPU particles, and a bloom pass adds the glow.
+On the ceiling, creatures are drawn at different depths (nearer ones are bigger and pass in front), and the
+midnight fireworks burst all over the sky instead of launching from the ground.
+
+Each backdrop is a single fragment shader. Winter Wonderland has an aurora, stars, moon, mountains, a snowfield
+and a frozen pond with the aurora reflected in it. Night Sky has an auroral corona overhead, the Milky Way, a
+moon and shooting stars. Pine trees are drawn procedurally, snowfall is GPU particles (falling toward you on the
+ceiling), and a bloom pass adds the glow.
 
 ## Project layout
 
 ```
 server.js                    Node server, no dependencies: static files, uploads, live events, HTTPS
-templates.pdf                Ready-to-print templates
+templates*.pdf               Ready-to-print templates (all, winter, sky)
 public/
   index.html                 Control panel
   display.html               Projector page
@@ -194,9 +244,11 @@ public/
   gallery.html               Gallery + moderation
   test.html                  Pipeline self-test
   js/templates.js            Creature outlines, page layout, marker IDs (shared by everything)
+  js/scenes.js               Which scenes exist and which creatures live in each
   js/pipeline.js             Marker detection, flattening, colour correction, cut-out
   js/demo.js                 Fake coloured sheets for demos and tests
-  js/display/scene.js        Backdrop shader, trees, snow
+  js/display/scene.js        Winter Wonderland backdrop: shader, trees, snow
+  js/display/sky.js          Night Sky (ceiling) backdrop
   js/display/creatures.js    Rigs and behaviours
   js/display/fx.js           Particles, portal ring, fireworks
   js/display/main.js         Main loop, arrivals, midnight show, keyboard
@@ -211,5 +263,11 @@ Add an entry to `TEMPLATES` in `public/js/templates.js`:
 - `details`: interior lines
 - `ground`: where its feet are
 
-Then give it a rig and a behaviour in `public/js/display/creatures.js`. It gets the next four marker IDs
-automatically, and appears on the print page.
+Then:
+1. Give it a rig and a behaviour in `public/js/display/creatures.js`.
+2. Add its key to a scene in `public/js/scenes.js`.
+
+It gets the next four marker IDs automatically and appears on the print page.
+
+To add a whole new scene, write a backdrop with the same `layout()` and `update()` methods as `sky.js`, and
+register it in `scenes.js` and `display/main.js`.

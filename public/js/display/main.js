@@ -5,9 +5,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Backdrop, ORDER } from './scene.js';
+import { SkyBackdrop } from './sky.js';
+import { SCENES, DEFAULT_SCENE } from '../scenes.js';
 import { Particles, Ring, Fireworks } from './fx.js';
-import { Creature, assetsFromCanvas, loadCanvas, randomSpot } from './creatures.js';
-import { TEMPLATES, byKey } from '../templates.js';
+import { Creature, assetsFromCanvas, loadCanvas, randomSpot, setSceneName } from './creatures.js';
+import { byKey, drawMask } from '../templates.js';
 import { processScan } from '../pipeline.js';
 import { renderSheet, flatSheet } from '../demo.js';
 
@@ -17,6 +19,18 @@ const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 const easeOutBack = (u) => { const c = 1.7; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+
+// ------------------------------------------------------------------ which scene?
+// ?scene=sky pins this screen to one scene; otherwise it follows the choice made in the control panel.
+const pinned = SCENES[params.get('scene')] ? params.get('scene') : null;
+let settings = { scene: DEFAULT_SCENE };
+try { settings = await (await fetch('/api/settings')).json(); } catch { /* offline: use default */ }
+const SCENE_NAME = pinned || (SCENES[settings.scene] ? settings.scene : DEFAULT_SCENE);
+const SCENE_DEF = SCENES[SCENE_NAME];
+const SKY = SCENE_NAME === 'sky';
+const inScene = (key) => SCENE_DEF.templates.includes(key);
+setSceneName(SCENE_NAME);
+document.title = `${SCENE_DEF.label} · Projector`;
 
 // ------------------------------------------------------------------ renderer + world
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -30,9 +44,9 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.45, 0.86);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-const world = { scene, W: 1777, creatures: [] };
-world.backdrop = new Backdrop(scene);
+const world = { scene, W: 1777, creatures: [], sceneName: SCENE_NAME };
 world.particles = new Particles(scene);
+world.backdrop = SKY ? new SkyBackdrop(scene, world.particles) : new Backdrop(scene);
 world.ring = new Ring(scene);
 world.fireworks = new Fireworks(world.particles);
 
@@ -70,29 +84,44 @@ function labelMesh({ tex, aspect }, height) {
   return m;
 }
 
+// Top and bottom of a template's artwork (box units), so labels sit just above and below the drawing.
+const boundsCache = {};
+function contentBounds(tpl) {
+  if (boundsCache[tpl.key]) return boundsCache[tpl.key];
+  const c = document.createElement('canvas'); c.width = c.height = 175;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.scale(0.25, 0.25); drawMask(ctx, tpl, 0);
+  const d = ctx.getImageData(0, 0, 175, 175).data;
+  let top = 175, bottom = 0;
+  for (let y = 0; y < 175; y++) for (let x = 0; x < 175; x++) if (d[(y * 175 + x) * 4 + 3] > 40) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
+  return (boundsCache[tpl.key] = { top: top * 4, bottom: bottom * 4 + 4 });
+}
+
 // ------------------------------------------------------------------ arrivals
 const arrivals = { queue: [], cur: null };
 const flash = $('flash');
 
 function startArrival(c) {
   const W = world.W;
-  const big = c.key === 'owl' ? 600 : c.key === 'deer' ? 560 : 520;
+  const big = { owl: 600, deer: 560, goose: 620, snowflake: 560, lantern: 500 }[c.key] || 520;
   const cx = W / 2, cyCenter = 575;
   const feetY = cyCenter - ((c.tpl.ground - 350) / 700) * big;
   c.setState('arrive');
   c.x = cx; c.y = feetY; c.size = big; c.sizeMul = 0.001; c.opacity = 1; c.opacityTarget = 1; c.haloAmt = 0.22; c.glow = 0.35;
+  const bounds = contentBounds(c.tpl);
+  const topY = cyCenter + ((350 - bounds.top) / 700) * big, bottomY = cyCenter - ((bounds.bottom - 350) / 700) * big;
   const title = labelMesh(textTexture(`A new ${c.tpl.label} has arrived`, { size: 56, weight: 500 }), 46);
-  title.position.set(cx, cyCenter + big * (0.5 - 95 / 700) + 26, 0);
+  title.position.set(cx, topY + 34, 0);
   let name = null;
   if (c.nameTex) {
     name = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: c.nameTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
     const h = 96; name.scale.set(h * c.nameAspect, h, 1);
     name.renderOrder = ORDER.arrival + 2;
-    name.position.set(cx, feetY - 84, 0);
+    name.position.set(cx, bottomY - 84, 0);
     scene.add(name);
   }
   const by = labelMesh(textTexture(c.nameTex ? 'drawn by' : 'drawn by a mystery artist', { size: 40, weight: 400, color: '#b9cdf0' }), 30);
-  by.position.set(cx, feetY - (c.nameTex ? 22 : 50), 0);
+  by.position.set(cx, bottomY - (c.nameTex ? 22 : 50), 0);
   const dest = randomSpot(c.key, W);
   const dur = arrivals.queue.length > 2 ? 5 : 8;
   arrivals.cur = { c, t: 0, dur, title, name, by, dest, from: { x: cx, y: feetY, size: big } };
@@ -116,11 +145,11 @@ function updateArrival(dt) {
   if (a.t > 0.9 && a.t < tTravel) c.glow = Math.max(0, 0.35 - (a.t - 0.9) * 0.5);
   if (a.t >= tTravel) {
     const u = ease(Math.min(1, (a.t - tTravel) / travel));
-    const destSize = c.key === 'owl' ? c.tpl.world : c.tpl.world * (0.58 + 0.54 * (1 - Math.min(1, a.dest.y / 440)));
+    const destSize = c.sizeAt(a.dest);
     c.x = a.from.x + (a.dest.x - a.from.x) * u;
     c.y = a.from.y + (a.dest.y - a.from.y) * u;
     c.size = a.from.size + (destSize - a.from.size) * u;
-    c.haloAmt = 0.22 + (0.07 - 0.22) * u;
+    c.haloAmt = 0.22 + (c.baseHalo - 0.22) * u;
     if (Math.random() < 0.6) { const col = c.colors[Math.floor(Math.random() * c.colors.length)]; world.particles.spawn(c.x, c.y + c.size * 0.4, rand(-30, 30), rand(-30, 30), ...col, { life: 1, size: 6 }); }
     if (u >= 1) {
       for (const m of [a.title, a.name, a.by]) if (m) { scene.remove(m); m.geometry.dispose(); if (m !== a.name) { m.material.map.dispose(); } m.material.dispose(); }
@@ -143,7 +172,7 @@ function enforceCap() {
 }
 
 async function addEntry(entry, { arrive = true, image, name } = {}) {
-  if (entry.hidden || known.has(entry.id) || !byKey[entry.template]) return;
+  if (entry.hidden || known.has(entry.id) || !byKey[entry.template] || !inScene(entry.template)) return;
   known.add(entry.id);
   try {
     const img = image || (await loadCanvas(entry.image));
@@ -159,7 +188,8 @@ async function addEntry(entry, { arrive = true, image, name } = {}) {
   }
 }
 
-function addDemo(key = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)].key, arrive = true) {
+function addDemo(key, arrive = true) {
+  if (!key || !inScene(key)) key = SCENE_DEF.templates[Math.floor(Math.random() * SCENE_DEF.templates.length)];
   const tpl = byKey[key];
   const sheet = renderSheet(tpl, { scale: 1.2 });
   const r = processScan(sheet, flatSheet(sheet, tpl, 1.2));
@@ -186,7 +216,13 @@ const midnight = (() => {
     const list = world.creatures.filter((c) => !c.dead && c.state !== 'arrive' && c.state !== 'leave').sort(() => Math.random() - 0.5);
     const gap = Math.min(0.8, 24 / Math.max(1, list.length));
     list.forEach((c, i) => show.launches.push({ c, at: 1.2 + i * gap }));
-    for (let k = 0; k < 6; k++) world.fireworks.launch(rand(0.15, 0.85) * world.W, rand(650, 900), undefined, { big: true });
+    for (let k = 0; k < 6; k++) firework(true);
+  }
+
+  // Rockets from the ground on the wall; shells bursting all over the sky on the ceiling.
+  function firework(big) {
+    if (SKY) world.fireworks.shell(rand(0.08, 0.92) * world.W, rand(90, 910), undefined, { big });
+    else world.fireworks.launch(rand(0.08, 0.92) * world.W, rand(600, 930), undefined, { big });
   }
 
   function update(dt) {
@@ -215,7 +251,7 @@ const midnight = (() => {
         show.nextRocket -= dt;
         if (show.nextRocket <= 0) {
           show.nextRocket = show.t < 20 ? rand(0.15, 0.5) : rand(0.4, 1.2);
-          world.fireworks.launch(rand(0.08, 0.92) * world.W, rand(600, 930), undefined, { big: Math.random() < 0.25 });
+          firework(Math.random() < 0.25);
         }
       }
       if (show.t > 25) el.hny.classList.remove('on');
@@ -258,6 +294,7 @@ function connect() {
   es.addEventListener('scan', (e) => addEntry(JSON.parse(e.data), { arrive: true }));
   es.addEventListener('hide', (e) => removeEntry(JSON.parse(e.data).id));
   es.addEventListener('command', (e) => runCommand(JSON.parse(e.data)));
+  es.addEventListener('settings', (e) => { const s = JSON.parse(e.data); if (!pinned && s.scene !== SCENE_NAME) location.reload(); });
 }
 
 function runCommand(cmd) {
@@ -270,7 +307,7 @@ function runCommand(cmd) {
 async function loadExisting() {
   try {
     const all = await (await fetch('/api/scans')).json();
-    const visible = all.filter((s) => !s.hidden).slice(-CAP);
+    const visible = all.filter((s) => !s.hidden && inScene(s.template)).slice(-CAP);
     visible.forEach((s, i) => setTimeout(() => addEntry(s, { arrive: false }), i * 120));
   } catch (e) { console.warn('no existing scans', e); }
 }
@@ -298,7 +335,7 @@ function frame() {
   const t = timer.getElapsed();
   const a = arrivals.cur;
   arrivalDim += ((a && a.t < a.dur - 1.2 ? 0.72 : 1) - arrivalDim) * Math.min(1, dt * 2.5);
-  world.backdrop.update(t, midnight.dim() * arrivalDim);
+  world.backdrop.update(t, midnight.dim() * arrivalDim, dt);
   midnight.update(dt);
   updateArrival(dt);
   updateSpotlight(dt);
@@ -314,5 +351,6 @@ requestAnimationFrame(frame);
 connect();
 loadExisting();
 const demoN = Number(params.get('demo') || 0);
-for (let i = 0; i < demoN; i++) setTimeout(() => addDemo(TEMPLATES[i % 4].key, false), i * 100);
+for (let i = 0; i < demoN; i++) setTimeout(() => addDemo(SCENE_DEF.templates[i % SCENE_DEF.templates.length], false), i * 100);
+$('hint').textContent = `${SCENE_DEF.label}${pinned ? ' (pinned)' : ''} · Press F for fullscreen · H for help`;
 window.__world = world; // handy for debugging in the console

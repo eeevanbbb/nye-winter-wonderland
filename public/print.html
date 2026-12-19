@@ -27,12 +27,19 @@
 <body>
 <div class="toolbar">
   <button onclick="window.print()">Print</button>
+  <label>Templates <select id="scene"><option value="all">All creatures</option></select></label>
   <label>Copies of each <input id="copies" type="number" min="1" max="50" value="1"></label>
   <span class="hint">Print at 100% scale ("Actual size") on US Letter. Each page has 4 corner codes: don't trim them off.</span>
 </div>
 <div id="pages"></div>
 <script type="module">
 import { TEMPLATES, PAGE, BOX, NAME_BOX, MARKER, MARKER_DICT, markerIds, artworkSVG } from '/js/templates.js';
+import { SCENES } from '/js/scenes.js';
+
+const sceneSel = document.getElementById('scene');
+for (const [k, sc] of Object.entries(SCENES)) sceneSel.insertAdjacentHTML('beforeend', `<option value="${k}">${sc.label} (${sc.where})</option>`);
+sceneSel.value = new URLSearchParams(location.search).get('scene') || 'all';
+sceneSel.addEventListener('change', () => { history.replaceState(null, '', `?scene=${sceneSel.value}`); render(); });
 
 const dict = new AR.Dictionary(MARKER_DICT);
 const markerSVG = (id, cx, cy) => {
@@ -64,7 +71,8 @@ function pageSVG(t) {
 function render() {
   const copies = Math.max(1, Math.min(50, +document.getElementById('copies').value || 1));
   let html = '';
-  for (const t of TEMPLATES) for (let i = 0; i < copies; i++) html += `<div class="page">${pageSVG(t)}</div>`;
+  const keys = SCENES[sceneSel.value]?.templates;
+  for (const t of TEMPLATES.filter((t) => !keys || keys.includes(t.key))) for (let i = 0; i < copies; i++) html += `<div class="page">${pageSVG(t)}</div>`;
   document.getElementById('pages').innerHTML = html;
 }
 document.getElementById('copies').addEventListener('input', render);

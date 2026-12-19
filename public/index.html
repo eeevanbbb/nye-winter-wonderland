@@ -19,8 +19,17 @@
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   button, select { font: inherit; color: #e9f2ff; background: rgba(159,216,255,.12); border: 1px solid rgba(159,216,255,.3); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
   button:hover { background: rgba(159,216,255,.22); }
-  code { background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 6px; user-select: all; }
-  #status { color: #8fa3c8; font-size: 14px; margin-top: 10px; min-height: 1.5em; }
+  code { background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
+  #status, #sceneStatus { color: #8fa3c8; font-size: 14px; margin-top: 10px; min-height: 1.5em; }
+  .scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .scene { padding: 18px 20px; border-radius: 16px; background: rgba(255,255,255,.05); border: 2px solid rgba(159,216,255,.15); cursor: pointer; transition: border-color .2s, background .2s; }
+  .scene:hover { background: rgba(255,255,255,.09); }
+  .scene.on { border-color: #9fd8ff; background: rgba(159,216,255,.12); box-shadow: 0 0 24px rgba(159,216,255,.2); }
+  .scene h3 { margin: 0 0 2px; font-weight: 500; font-size: 20px; } .scene h3 small { color: #8fa3c8; font-size: 14px; font-weight: 400; margin-left: 6px; }
+  .scene p { margin: 6px 0 10px; color: #b5c4e0; font-size: 14px; }
+  .scene .live { float: right; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9fd8ff; visibility: hidden; }
+  .scene.on .live { visibility: visible; }
+  .scene .links a { color: #9fd8ff; font-size: 14px; margin-right: 14px; }
   ol { color: #c9d6ef; padding-left: 20px; } li { margin: 6px 0; }
 </style>
 </head>
@@ -31,10 +40,15 @@
 
   <div class="grid">
     <a class="card" href="/display" target="_blank"><b>Projector display</b><span>Open on the projector screen and press F for fullscreen.</span></a>
-    <a class="card" href="/print" target="_blank"><b>Printable templates</b><span>Owl, deer, penguin and ice skater sheets with scan codes.</span></a>
+    <a class="card" href="/print" target="_blank"><b>Printable templates</b><span>All seven creatures, or just one scene’s, with scan codes.</span></a>
     <a class="card" id="scanLink" href="/scan" target="_blank"><b>Scan station</b><span id="scanUrl">Open on the laptop with the webcam.</span></a>
     <a class="card" href="/gallery" target="_blank"><b>Gallery</b><span>Every drawing of the night; hide anything unwanted.</span></a>
   </div>
+
+  <h2>Scene</h2>
+  <p class="sub" style="margin:0 0 12px">Click a scene to switch every projector that isn't pinned. To run two projectors at once (say, the wall and the ceiling), open each scene's “pinned display” link on its own projector.</p>
+  <div class="scenes" id="scenes"></div>
+  <div id="sceneStatus"></div>
 
   <h2>Remote controls for the projector</h2>
   <div class="row">
@@ -48,7 +62,7 @@
 
   <h2>Party checklist</h2>
   <ol>
-    <li>Print the templates at 100% scale. Make plenty: they go fast.</li>
+    <li>Pick a scene above, then print its templates at 100% scale. Make plenty: they go fast.</li>
     <li>Projector laptop: run <code>npm start</code>, open the display and press <b>F</b>.</li>
     <li>Scan laptop (same wifi): open the scan station address above, click through the certificate warning once, and allow the camera.</li>
     <li>Light the scan area well: a lamp behind the camera, aimed at where people hold their drawings.</li>
@@ -57,7 +71,33 @@
   </ol>
   <p class="sub">Every scan is saved in the <code>scans/</code> folder for afterwards.</p>
 </main>
-<script>
+<script type="module">
+  import { SCENES } from '/js/scenes.js';
+  import { byKey } from '/js/templates.js';
+  const box = document.getElementById('scenes');
+  let current = null;
+  function drawScenes() {
+    box.innerHTML = Object.entries(SCENES).map(([k, sc]) => `
+      <div class="scene ${k === current ? 'on' : ''}" data-scene="${k}">
+        <span class="live">● showing</span>
+        <h3>${sc.label}<small>${sc.where}</small></h3>
+        <p>${sc.blurb}</p>
+        <p><b>Templates:</b> ${sc.templates.map((t) => byKey[t].label).join(', ')}</p>
+        <div class="links"><a href="/display?scene=${k}" target="_blank">Pinned display ↗</a><a href="/print?scene=${k}" target="_blank">Print templates ↗</a></div>
+      </div>`).join('');
+  }
+  box.onclick = async (e) => {
+    if (e.target.closest('a')) return;
+    const el = e.target.closest('[data-scene]');
+    if (!el) return;
+    const r = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scene: el.dataset.scene }) });
+    const s = await r.json();
+    current = s.scene; drawScenes();
+    document.getElementById('sceneStatus').textContent = `Switched to ${SCENES[current].label}.` + (s.displays ? '' : ' (No display is open right now.)');
+  };
+  fetch('/api/settings').then((r) => r.json()).then((s) => { current = s.scene; drawScenes(); });
+  new EventSource('/events').addEventListener('settings', (e) => { current = JSON.parse(e.data).scene; drawScenes(); });
+
   fetch('/api/info').then((r) => r.json()).then(({ ips, httpsPort }) => {
     if (!ips.length) return;
     const url = `https://${ips[0]}:${httpsPort}/scan`;

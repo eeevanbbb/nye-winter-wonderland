@@ -128,8 +128,24 @@ export class Fireworks {
   launch(x, targetY, colors = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], opts = {}) {
     this.rockets.push({ x, y: -10, vx: (Math.random() - 0.5) * 60, vy: 560 + Math.random() * 120, targetY, colors, opts });
   }
+  // A shell that bursts in place after a brief spark (for the ceiling, where there's no "ground" to launch from).
+  shell(x, y, colors = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], opts = {}) {
+    this.rockets.push({ x, y, vx: 0, vy: 0, shell: 0.35 + Math.random() * 0.3, colors, opts });
+  }
+
   update(dt) {
     for (const r of this.rockets) {
+      if (r.shell !== undefined) {
+        r.shell -= dt;
+        this.p.spawn(r.x + (Math.random() - 0.5) * 6, r.y + (Math.random() - 0.5) * 6, 0, 0, 1, 0.85, 0.6, { life: 0.3, size: 6 });
+        if (r.shell <= 0) {
+          r.done = true;
+          const big = r.opts.big ? 1.5 : 1;
+          this.p.burst(r.x, r.y, r.colors, Math.round(280 * big), { speed: 300 * big, life: 2.2, size: 8, grav: -25, drag: 1.3, twinkle: 1, ring: Math.random() < 0.35 });
+          this.p.burst(r.x, r.y, [[1, 1, 1]], 30, { speed: 80, life: 0.6, size: 14, grav: 0 });
+        }
+        continue;
+      }
       r.x += r.vx * dt; r.y += r.vy * dt; r.vy -= 160 * dt;
       this.p.spawn(r.x, r.y, (Math.random() - 0.5) * 20, -40, 1, 0.85, 0.6, { life: 0.5, size: 5, drag: 2 });
       if (r.y >= r.targetY || r.vy < 120) {
