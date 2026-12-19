@@ -1,0 +1,160 @@
+// NYE Winter Wonderland: a local server for the projector display, the scan station and the printables.
+// Run: npm start   (HTTP on :8080, HTTPS on :8443 so other laptops/phones may use their camera)
+import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const HTTP_PORT = Number(process.env.PORT || 8080);
+const HTTPS_PORT = Number(process.env.HTTPS_PORT || 8443);
+const SCANS = path.join(ROOT, 'scans');
+const INDEX = path.join(SCANS, 'index.json');
+fs.mkdirSync(SCANS, { recursive: true });
+
+const MOUNTS = [
+  ['/vendor/three/', path.join(ROOT, 'node_modules/three/')],
+  ['/vendor/aruco/', path.join(ROOT, 'node_modules/js-aruco2/src/')],
+  ['/vendor/pdfjs/', path.join(ROOT, 'node_modules/pdfjs-dist/build/')],
+  ['/scans/', SCANS + '/'],
+  ['/', path.join(ROOT, 'public/')],
+];
+const PAGES = { '/': '/index.html', '/display': '/display.html', '/scan': '/scan.html', '/print': '/print.html', '/gallery': '/gallery.html', '/test': '/test.html' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
+
+// ------------------------------------------------------------------ scan index
+let scans = [];
+try { scans = JSON.parse(fs.readFileSync(INDEX, 'utf8')); } catch { scans = []; }
+const saveIndex = () => fs.writeFileSync(INDEX, JSON.stringify(scans, null, 1));
+
+// ------------------------------------------------------------------ live events (Server-Sent Events)
+const clients = new Set();
+function broadcast(type, data) {
+  const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of clients) res.write(msg);
+}
+setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 20000);
+
+// ------------------------------------------------------------------ helpers
+function readBody(req, limit = 25e6) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+const dataUrlToBuffer = (s) => (typeof s === 'string' && s.startsWith('data:image/png;base64,') ? Buffer.from(s.slice(22), 'base64') : null);
+
+function serveStatic(req, res, urlPath) {
+  for (const [prefix, dir] of MOUNTS) {
+    if (!urlPath.startsWith(prefix)) continue;
+    const file = path.normalize(path.join(dir, decodeURIComponent(urlPath.slice(prefix.length))));
+    if (!file.startsWith(dir)) break;
+    fs.stat(file, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); res.end('Not found'); return; }
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      fs.createReadStream(file).pipe(res);
+    });
+    return;
+  }
+  res.writeHead(404); res.end('Not found');
+}
+
+// ------------------------------------------------------------------ request handler
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    if (p === '/events') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      res.write('retry: 2000\n\n');
+      clients.add(res);
+      req.on('close', () => clients.delete(res));
+      return;
+    }
+    if (p === '/api/info') return json(res, 200, { ips: lanIPs(), httpPort: HTTP_PORT, httpsPort: HTTPS_PORT });
+    if (p === '/api/scans' && req.method === 'GET') return json(res, 200, scans);
+    if (p === '/api/scan' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req));
+      const img = dataUrlToBuffer(body.image);
+      if (!img || typeof body.template !== 'string') return json(res, 400, { error: 'bad scan' });
+      const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${body.template}`;
+      fs.writeFileSync(path.join(SCANS, `${id}.png`), img);
+      const name = dataUrlToBuffer(body.name);
+      if (name) fs.writeFileSync(path.join(SCANS, `${id}-name.png`), name);
+      const raw = dataUrlToBuffer(body.raw);
+      if (raw) fs.writeFileSync(path.join(SCANS, `${id}-page.png`), raw);
+      const entry = { id, template: body.template, image: `/scans/${id}.png`, name: name ? `/scans/${id}-name.png` : null, page: raw ? `/scans/${id}-page.png` : null, at: Date.now(), demo: !!body.demo };
+      scans.push(entry); saveIndex();
+      broadcast('scan', entry);
+      console.log(`✨ new ${entry.template} scanned (${scans.length} total)`);
+      return json(res, 200, entry);
+    }
+    if (p === '/api/hide' && req.method === 'POST') {
+      const { id, hidden = true } = JSON.parse(await readBody(req));
+      const s = scans.find((x) => x.id === id);
+      if (!s) return json(res, 404, { error: 'unknown id' });
+      s.hidden = !!hidden; saveIndex();
+      broadcast(s.hidden ? 'hide' : 'scan', s);
+      return json(res, 200, s);
+    }
+    if (p === '/api/command' && req.method === 'POST') {
+      const cmd = JSON.parse(await readBody(req));
+      broadcast('command', cmd);
+      return json(res, 200, { ok: true, displays: clients.size });
+    }
+    serveStatic(req, res, PAGES[p] || p);
+  } catch (e) {
+    console.error(e);
+    json(res, 500, { error: String(e.message || e) });
+  }
+}
+
+// ------------------------------------------------------------------ networking + TLS
+function lanIPs() {
+  return Object.values(os.networkInterfaces()).flat()
+    .filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+}
+
+function ensureCert() {
+  const dir = path.join(ROOT, 'certs');
+  const key = path.join(dir, 'key.pem'), cert = path.join(dir, 'cert.pem'), stamp = path.join(dir, 'ips.txt');
+  const ips = lanIPs().sort().join(',');
+  fs.mkdirSync(dir, { recursive: true });
+  const current = fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === ips && fs.existsSync(key) && fs.existsSync(cert);
+  if (!current) {
+    const san = ['DNS:localhost', 'IP:127.0.0.1', ...lanIPs().map((ip) => `IP:${ip}`)].join(',');
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '60',
+      '-subj', '/CN=NYE Winter Wonderland', '-addext', `subjectAltName=${san}`], { stdio: 'ignore' });
+    fs.writeFileSync(stamp, ips);
+  }
+  return { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
+}
+
+http.createServer(handle).listen(HTTP_PORT, '0.0.0.0');
+let httpsOk = false;
+try {
+  https.createServer(ensureCert(), handle).listen(HTTPS_PORT, '0.0.0.0');
+  httpsOk = true;
+} catch (e) {
+  console.warn('⚠️  Could not start HTTPS (is openssl installed?):', e.message);
+}
+
+const ip = lanIPs()[0] || 'localhost';
+console.log(`
+❄️  NYE Winter Wonderland is running
+
+  Projector display   http://localhost:${HTTP_PORT}/display
+  Printable templates http://localhost:${HTTP_PORT}/print
+  Control panel       http://localhost:${HTTP_PORT}/
+  Gallery             http://localhost:${HTTP_PORT}/gallery
+${httpsOk ? `
+  Scan station (on another laptop on this wifi):
+                      https://${ip}:${HTTPS_PORT}/scan
+                      (click through the "not private" warning once: it's your own laptop)` : ''}
+`);

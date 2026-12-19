@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg">
+<title>Pipeline self-test · NYE Winter Wonderland</title>
+<style>
+  body { margin: 0; padding: 20px; background: #0b1230; color: #dfe8ff; font: 15px "Avenir Next", Helvetica, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .row { display: flex; gap: 16px; align-items: flex-start; margin: 18px 0; }
+  .row canvas { height: 260px; width: auto; border-radius: 8px; }
+  .chk { background: repeating-conic-gradient(#1b2550 0 25%, #11183a 0 50%) 0 0/24px 24px; }
+  .ok { color: #7dffb0; } .bad { color: #ff8d8d; }
+</style>
+<script src="/vendor/aruco/cv.js"></script>
+<script src="/vendor/aruco/aruco.js"></script>
+<script src="/vendor/aruco/dictionaries/aruco_4x4_1000.js"></script>
+</head>
+<body>
+<h1>Scan pipeline self-test</h1>
+<div>Each row: fake photo of a coloured sheet → detected markers → cut-out drawing → name. <span id="summary"></span></div>
+<div id="rows"></div>
+<script type="module">
+import { TEMPLATES } from '/js/templates.js';
+import { detectSheet, processScan } from '/js/pipeline.js';
+import { renderSheet, fakePhoto } from '/js/demo.js';
+
+let pass = 0;
+for (const tpl of TEMPLATES) {
+  const row = document.createElement('div'); row.className = 'row';
+  const photo = fakePhoto(renderSheet(tpl, { scale: 2 }));
+  const t0 = performance.now();
+  const sheet = detectSheet(photo);
+  const t1 = performance.now();
+  const status = document.createElement('div');
+  if (sheet.template?.key === tpl.key) {
+    pass++;
+    const ctx = photo.getContext('2d');
+    ctx.fillStyle = '#00ff88';
+    for (const p of sheet.points) { ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, 7); ctx.fill(); }
+    const r = processScan(photo, sheet);
+    const t2 = performance.now();
+    r.image.className = 'chk';
+    row.append(photo, r.image);
+    if (r.name) { r.name.className = 'chk'; r.name.style.height = '60px'; row.append(r.name); }
+    status.innerHTML = `<span class="ok">✓ ${tpl.label}</span><br>${sheet.points.length} markers<br>detect ${(t1 - t0) | 0} ms<br>process ${(t2 - t1) | 0} ms`;
+  } else {
+    row.append(photo);
+    status.innerHTML = `<span class="bad">✗ ${tpl.label}: found ${sheet.points.length} of its markers (${sheet.all} total)</span>`;
+  }
+  row.prepend(status);
+  document.getElementById('rows').append(row);
+}
+document.getElementById('summary').innerHTML = `<b class="${pass === TEMPLATES.length ? 'ok' : 'bad'}">${pass}/${TEMPLATES.length} passed</b>`;
+document.title = `${pass}/${TEMPLATES.length} passed`;
+</script>
+</body>
+</html>

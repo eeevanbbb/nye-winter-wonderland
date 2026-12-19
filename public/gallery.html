@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery · Winter Wonderland</title>
+<style>
+  body { margin: 0; background: #070b1e; color: #e9f2ff; font: 15px/1.4 "Avenir Next", "Helvetica Neue", sans-serif; }
+  header { padding: 28px 32px 8px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-weight: 500; }
+  header span { color: #8fa3c8; }
+  label { color: #8fa3c8; margin-left: auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; padding: 20px 32px 60px; }
+  .item { background: radial-gradient(circle at 50% 40%, #1d2b5e, #0d1433); border-radius: 16px; padding: 12px; position: relative; }
+  .item.hidden { opacity: .35; }
+  .item img.art { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+  .item img.name { width: 100%; height: 38px; object-fit: contain; display: block; margin-top: 4px; }
+  .meta { display: flex; justify-content: space-between; align-items: center; color: #8fa3c8; font-size: 13px; margin-top: 6px; }
+  button { font: inherit; font-size: 12px; color: #e9f2ff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  a { color: #9fd8ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gallery</h1><span id="count"></span>
+  <label><input type="checkbox" id="showDemo"> show demo scans</label>
+</header>
+<div class="grid" id="grid"></div>
+<script>
+  const label = { owl: 'Snowy Owl', deer: 'Winter Deer', penguin: 'Party Penguin', skater: 'Ice Skater' };
+  async function render() {
+    const scans = (await (await fetch('/api/scans')).json()).filter((s) => document.getElementById('showDemo').checked || !s.demo).reverse();
+    document.getElementById('count').textContent = `${scans.length} drawings`;
+    document.getElementById('grid').innerHTML = scans.map((s) => `
+      <div class="item ${s.hidden ? 'hidden' : ''}">
+        <img class="art" src="${s.image}" loading="lazy" alt="">
+        ${s.name ? `<img class="name" src="${s.name}" alt="">` : ''}
+        <div class="meta">
+          <span>${label[s.template] || s.template} · ${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${s.page ? ` · <a href="${s.page}" target="_blank">page</a>` : ''}</span>
+          <button data-id="${s.id}" data-hidden="${!!s.hidden}">${s.hidden ? 'Show' : 'Hide'}</button>
+        </div>
+      </div>`).join('');
+  }
+  document.getElementById('grid').onclick = async (e) => {
+    const b = e.target.closest('button[data-id]');
+    if (!b) return;
+    await fetch('/api/hide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.id, hidden: b.dataset.hidden !== 'true' }) });
+    render();
+  };
+  document.getElementById('showDemo').onchange = render;
+  new EventSource('/events').addEventListener('scan', render);
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter Wonderland · Projector</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #02040c; cursor: none; }
+  canvas { display: block; }
+  .ui { position: fixed; pointer-events: none; color: #e9f2ff; font-family: "Avenir Next", "Futura", "Helvetica Neue", sans-serif; }
+  #flash { inset: 0; background: radial-gradient(circle at 50% 42%, #e6f3ff 0%, rgba(160,200,255,.5) 30%, transparent 70%); opacity: 0; mix-blend-mode: screen; }
+  #clock { right: 2.2vw; bottom: 2.2vh; font-size: 2.1vh; letter-spacing: .14em; opacity: 0; transition: opacity 1s; text-shadow: 0 0 12px rgba(140,200,255,.8); font-variant-numeric: tabular-nums; color: #bcd3f5; }
+  #clock.on { opacity: .75; }
+  #count { inset: 0; display: flex; align-items: center; justify-content: center; font-size: 46vh; font-weight: 200; opacity: 0; transition: opacity .4s;
+    text-shadow: 0 0 30px rgba(160,210,255,.95), 0 0 90px rgba(120,170,255,.7); font-variant-numeric: tabular-nums; }
+  #count.on { opacity: 1; }
+  #count.pop { animation: pop 1s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.35); filter: blur(4px); } 25% { transform: scale(1); filter: blur(0); } 100% { transform: scale(.92); opacity: .75; } }
+  #hny { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity 2.5s; transform: translateY(-12vh); }
+  #hny.on { opacity: 1; }
+  #hny .l1 { font-size: 7vh; font-weight: 300; letter-spacing: .35em; text-transform: uppercase; text-shadow: 0 0 24px rgba(160,210,255,.9); }
+  #hny .l2 { font-size: 22vh; font-weight: 200; letter-spacing: .08em; line-height: 1; text-shadow: 0 0 30px rgba(255,220,160,.9), 0 0 100px rgba(255,170,120,.6); color: #fff6e6; }
+  #hint { left: 50%; bottom: 3vh; transform: translateX(-50%); font-size: 15px; opacity: .55; transition: opacity 1.5s; background: rgba(0,0,0,.35); padding: 8px 14px; border-radius: 20px; }
+  #hint.gone { opacity: 0; }
+  #help { left: 3vw; top: 3vh; background: rgba(5,10,30,.85); border: 1px solid rgba(140,190,255,.3); border-radius: 14px; padding: 18px 22px; font-size: 15px; line-height: 1.7; display: none; }
+  #help.on { display: block; }
+  #help kbd { display: inline-block; min-width: 1.4em; text-align: center; background: #1a2550; border-radius: 4px; padding: 0 6px; margin-right: 8px; }
+  #conn { right: 10px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: #ff5d5d; opacity: .6; }
+  #conn.ok { background: transparent; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+</script>
+<script src="/vendor/aruco/cv.js"></script>
+<script src="/vendor/aruco/aruco.js"></script>
+<script src="/vendor/aruco/dictionaries/aruco_4x4_1000.js"></script>
+</head>
+<body>
+<div id="flash" class="ui"></div>
+<div id="clock" class="ui"></div>
+<div id="count" class="ui"></div>
+<div id="hny" class="ui"><div class="l1">Happy New Year</div><div class="l2" id="year"></div></div>
+<div id="hint" class="ui">Press F for fullscreen · H for help</div>
+<div id="conn" class="ui" title="server connection"></div>
+<div id="help" class="ui">
+  <div><kbd>F</kbd>fullscreen</div>
+  <div><kbd>D</kbd>add a demo creature (Shift+D: skip the big entrance)</div>
+  <div><kbd>M</kbd>test the midnight countdown (starts in 15 s)</div>
+  <div><kbd>C</kbd>toggle the corner countdown clock</div>
+  <div><kbd>X</kbd>send everyone away (they come back on reload)</div>
+  <div><kbd>H</kbd>this help</div>
+</div>
+<script type="module" src="/js/display/main.js"></script>
+</body>
+</html>

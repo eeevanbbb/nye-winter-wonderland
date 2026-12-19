@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control panel · Winter Wonderland</title>
+<style>
+  body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 0%, #1a2a5c 0%, #070b1e 70%); color: #e9f2ff; font: 16px/1.5 "Avenir Next", "Helvetica Neue", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 24px; }
+  h1 { font-weight: 500; font-size: 34px; margin: 0 0 4px; }
+  p.sub { color: #8fa3c8; margin: 0 0 32px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  a.card { display: block; padding: 20px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(159,216,255,.18); color: inherit; text-decoration: none; transition: background .2s; }
+  a.card:hover { background: rgba(255,255,255,.11); }
+  a.card b { display: block; font-size: 19px; margin-bottom: 4px; }
+  a.card span { color: #8fa3c8; font-size: 14px; }
+  h2 { font-weight: 500; font-size: 20px; margin: 36px 0 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button, select { font: inherit; color: #e9f2ff; background: rgba(159,216,255,.12); border: 1px solid rgba(159,216,255,.3); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button:hover { background: rgba(159,216,255,.22); }
+  code { background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 6px; user-select: all; }
+  #status { color: #8fa3c8; font-size: 14px; margin-top: 10px; min-height: 1.5em; }
+  ol { color: #c9d6ef; padding-left: 20px; } li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>❄️ Winter Wonderland</h1>
+  <p class="sub">NYE projection: guests colour a creature, scan it, and watch it come alive on the wall.</p>
+
+  <div class="grid">
+    <a class="card" href="/display" target="_blank"><b>Projector display</b><span>Open on the projector screen and press F for fullscreen.</span></a>
+    <a class="card" href="/print" target="_blank"><b>Printable templates</b><span>Owl, deer, penguin and ice skater sheets with scan codes.</span></a>
+    <a class="card" id="scanLink" href="/scan" target="_blank"><b>Scan station</b><span id="scanUrl">Open on the laptop with the webcam.</span></a>
+    <a class="card" href="/gallery" target="_blank"><b>Gallery</b><span>Every drawing of the night; hide anything unwanted.</span></a>
+  </div>
+
+  <h2>Remote controls for the projector</h2>
+  <div class="row">
+    <button data-cmd='{"cmd":"demo"}'>Add a demo creature</button>
+    <button data-cmd='{"cmd":"demo","n":8,"arrive":false}'>Add 8 demo creatures quietly</button>
+    <button data-cmd='{"cmd":"midnight","seconds":15}'>Test midnight (in 15 s)</button>
+    <button data-cmd='{"cmd":"clear"}'>Clear the wall</button>
+    <button data-cmd='{"cmd":"reload"}'>Reload display</button>
+  </div>
+  <div id="status"></div>
+
+  <h2>Party checklist</h2>
+  <ol>
+    <li>Print the templates at 100% scale. Make plenty: they go fast.</li>
+    <li>Projector laptop: run <code>npm start</code>, open the display and press <b>F</b>.</li>
+    <li>Scan laptop (same wifi): open the scan station address above, click through the certificate warning once, and allow the camera.</li>
+    <li>Light the scan area well: a lamp behind the camera, aimed at where people hold their drawings.</li>
+    <li>Do a dry run: “Test midnight” shows the countdown and fireworks.</li>
+    <li>Midnight is automatic, using the projector laptop’s clock.</li>
+  </ol>
+  <p class="sub">Every scan is saved in the <code>scans/</code> folder for afterwards.</p>
+</main>
+<script>
+  fetch('/api/info').then((r) => r.json()).then(({ ips, httpsPort }) => {
+    if (!ips.length) return;
+    const url = `https://${ips[0]}:${httpsPort}/scan`;
+    document.getElementById('scanLink').href = url;
+    document.getElementById('scanUrl').innerHTML = `On the webcam laptop, open<br><code>${url}</code>`;
+  });
+  document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = async () => {
+    const r = await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: b.dataset.cmd });
+    const { displays } = await r.json();
+    document.getElementById('status').textContent = displays ? `Sent to ${displays} open screen(s).` : 'No display is open: open the projector display first.';
+  });
+</script>
+</body>
+</html>

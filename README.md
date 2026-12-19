@@ -1,0 +1,215 @@
+# ❄️ Winter Wonderland: an NYE drawing projection
+
+A teamLab-style party installation. Guests colour in a printed creature, hold it up to a webcam, and watch it
+come alive on a projected winter night: owls soar and perch in the pines, deer wander and graze, party
+penguins waddle and hop, and ice skaters glide and spin across a frozen pond.
+
+At midnight there's a countdown, every creature launches into the sky and bursts into fireworks in the
+colours its guest used, "Happy New Year" lights up, and then everyone drifts back in.
+
+Everything runs on your own wifi. Nothing is hosted on the internet.
+
+![The scene with guests' creatures](docs/scene.jpg)
+
+| A new drawing arrives | Midnight |
+|---|---|
+| ![Arrival](docs/arrival.jpg) | ![Midnight fireworks](docs/midnight.jpg) |
+
+---
+
+## What you need
+
+- **A laptop connected to the projector.** It runs the server and the scene.
+- **A second laptop with a webcam.** This is the scan station. A phone or tablet can upload photos instead (see below).
+- Both on **the same wifi network**.
+- [Node.js](https://nodejs.org) 18 or newer on the projector laptop.
+- A printer, paper and **thick markers**.
+
+## Setup
+
+```bash
+git clone <this repo>
+cd nye-winter-wonderland
+npm install
+npm start
+```
+
+`npm start` prints every address you need, for example:
+
+```
+❄️  NYE Winter Wonderland is running
+
+  Projector display   http://localhost:8080/display
+  Printable templates http://localhost:8080/print
+  Control panel       http://localhost:8080/
+  Gallery             http://localhost:8080/gallery
+
+  Scan station (on another laptop on this wifi):
+                      https://192.168.1.23:8443/scan
+```
+
+## How to run the party
+
+### 1. Print the templates
+
+Print [`templates.pdf`](templates.pdf), or open `http://localhost:8080/print` (which lets you print several copies of each).
+
+- Print at **100% / "Actual size"** on US Letter.
+- **Don't trim the black corner squares.** That's how the scanner recognises which creature it is and
+  straightens the page.
+
+![The four templates](docs/templates.jpg)
+
+### 2. Start the projector
+
+On the projector laptop, open **`http://localhost:8080/display`** and press **F** for fullscreen.
+
+### 3. Set up the scan station
+
+On the webcam laptop, open the **`https://…:8443/scan`** address printed by `npm start`.
+
+- The first time, the browser warns that the connection isn't private. That's expected: the app makes its own
+  certificate so the browser will allow camera access. Click **Advanced → Proceed**.
+- Allow camera access.
+- The green dot in the corner means it's connected to the projector.
+
+![Scan station](docs/scan-station.jpg)
+
+### 4. Guests draw and scan
+
+1. Colour the creature with bold markers and write a name in the box.
+2. Hold the page up to the webcam, by its **sides** so all four corner squares are visible.
+3. Hold still for about a second. A ring fills up, the screen flashes, and it says **"Look at the wall!"**
+4. On the wall the creature appears large in a burst of sparkles, with the guest's handwritten name. After a few
+   seconds it shrinks down and joins the scene.
+
+**Uploading instead of holding it up:** the **📷 Photo / PDF** button on the scan page accepts a photo of a
+coloured sheet (taken straight on, all four corners visible) or a PDF of a digitally coloured template.
+
+### 5. Midnight
+
+Midnight is automatic, based on the projector laptop's clock. In the last few hours a small "2027 in 1:23:45"
+clock shows in the corner (toggle it with **C**). The last 10 seconds are a big countdown, followed by the
+fireworks show.
+
+**Do a dry run beforehand:** press **M** on the display (or "Test midnight" in the control panel) to run the
+countdown 15 seconds from now.
+
+## Controls
+
+### Keys on the projector display
+
+| Key | Does |
+|---|---|
+| **F** | Fullscreen |
+| **D** | Add a demo creature with the full entrance (**Shift+D** adds one quietly) |
+| **M** | Test midnight: countdown starts in 15 s |
+| **C** | Show/hide the corner countdown clock |
+| **X** | Send every creature away (they come back on reload) |
+| **H** | Help overlay |
+
+### Control panel: `http://localhost:8080/`
+
+Links to every page, the scan-station address, and remote buttons for adding demo creatures, testing midnight,
+clearing the wall and reloading the display. Handy when the display is fullscreen on the projector.
+
+### Gallery: `http://localhost:8080/gallery`
+
+Every drawing of the night with the guest's name. **Hide** removes a drawing from the wall immediately, for when
+someone draws something rude. Every scan is also saved to `scans/` as a keepsake: the cut-out creature, the name,
+and a flattened copy of the whole page.
+
+### Display URL options
+
+| Option | Example | Does |
+|---|---|---|
+| `demo` | `/display?demo=12` | Start with 12 demo creatures (good for testing the projector) |
+| `cap` | `/display?cap=60` | Maximum creatures on the wall at once (default 40; the oldest leave first) |
+| `midnight` | `/display?midnight=2026-12-31T23:59:00` | Override when midnight is |
+
+## Tips
+
+- **Lighting matters most.** Point a lamp from behind the scan laptop at where people hold their drawings.
+  Avoid strong backlight such as a window behind the guest.
+- **Thick markers beat crayons, and crayons beat pencils.** Projectors wash out pale colours.
+- **Fingers off the corners.** Three of the four corner squares is enough, but four is more accurate.
+- **Test in the real room.** Check how bright the projector is against your wall before the party.
+- The scan page shows a mirror image, like a selfie camera. The **⇋** button flips it.
+- If the corner dot on the scan page turns red, the scan laptop has lost its connection to the projector laptop.
+  Check that both are on the same wifi. Some guest networks block devices from talking to each other.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Scan page says "Camera unavailable" | Use the **https://…:8443/scan** address, not http |
+| "Almost! Show all four corners" never goes away | More light, hold the page flatter and still, keep fingers off the squares |
+| Nothing appears on the wall after a scan | Make sure the display page is open; reload it. Check the red/green dot on both pages |
+| Certificate warning every time | Normal for a self-signed certificate. If the laptop's IP changes, the certificate is regenerated on the next `npm start` |
+| Port already in use | Another copy is running. Stop it, or run `PORT=8081 HTTPS_PORT=8444 npm start` |
+| Want a fresh start | Stop the server and delete the contents of `scans/` |
+
+You can check the scanner without a webcam at `http://localhost:8080/test`. It makes fake photos of coloured
+sheets (tilted, unevenly lit) and runs them through the pipeline.
+
+---
+
+## How it works
+
+**Templates.** Each sheet has four [ArUco](https://www.uco.es/investiga/grupos/ava/portfolio/aruco/) markers.
+Their IDs encode which creature it is and which corner each one sits in. Because the software knows every
+template's exact outline, it never has to guess what was drawn.
+
+**Scanning** (`public/js/pipeline.js`, runs in the scan station's browser):
+
+1. Detect the corner markers ([js-aruco2](https://github.com/damianofalcioni/js-aruco2)) and wait until the sheet is held still.
+2. Compute a homography from the markers and flatten the page.
+3. Model the paper's brightness across the sheet (a quadratic fit) to cancel uneven lighting, then set white and black points.
+4. Cut the creature out along its known outline. At the edge, only real ink is kept, so the paper doesn't leave a white fringe.
+5. Boost saturation so colours survive a projector.
+6. Lift the handwritten name out of the name box as glowing white ink.
+7. Upload to the server, which saves it and pushes it live to the display (Server-Sent Events).
+
+**Animation** (`public/js/display/`, [three.js](https://threejs.org)). Each drawing is a texture on a finely
+subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke survives:
+
+- **Owl:** wing flaps with foreshortening, gliding, wings fold when perched on the big pines, head tilts
+- **Deer:** four independently swinging legs, head dips to graze, tail flicks
+- **Penguin:** side-to-side waddle, alternating feet, flapping flippers, hops
+- **Ice skater:** glides on the pond, lifts the free leg, arms sway, scarf flutters, spins, leaves a sparkle trail
+
+The backdrop (aurora, stars, moon, mountains, snowfield, frozen pond with aurora reflection) is a single
+fragment shader. Pine trees are drawn procedurally, snowfall is GPU particles, and a bloom pass adds the glow.
+
+## Project layout
+
+```
+server.js                    Node server, no dependencies: static files, uploads, live events, HTTPS
+templates.pdf                Ready-to-print templates
+public/
+  index.html                 Control panel
+  display.html               Projector page
+  scan.html, js/scan.js      Scan station
+  print.html                 Printable templates (rendered from js/templates.js)
+  gallery.html               Gallery + moderation
+  test.html                  Pipeline self-test
+  js/templates.js            Creature outlines, page layout, marker IDs (shared by everything)
+  js/pipeline.js             Marker detection, flattening, colour correction, cut-out
+  js/demo.js                 Fake coloured sheets for demos and tests
+  js/display/scene.js        Backdrop shader, trees, snow
+  js/display/creatures.js    Rigs and behaviours
+  js/display/fx.js           Particles, portal ring, fireworks
+  js/display/main.js         Main loop, arrivals, midnight show, keyboard
+scans/                       Saved scans (git-ignored)
+certs/                       Auto-generated self-signed certificate (git-ignored)
+```
+
+## Adding a new creature
+
+Add an entry to `TEMPLATES` in `public/js/templates.js`:
+- `layers`: outline shapes and "tubes" (thick limbs), in a 700×700 box
+- `details`: interior lines
+- `ground`: where its feet are
+
+Then give it a rig and a behaviour in `public/js/display/creatures.js`. It gets the next four marker IDs
+automatically, and appears on the print page.

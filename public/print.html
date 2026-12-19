@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg">
+<title>Printable coloring templates · NYE Winter Wonderland</title>
+<style>
+  @page { size: letter; margin: 0; }
+  html, body { margin: 0; background: #e9edf3; font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; }
+  .toolbar { position: sticky; top: 0; z-index: 2; display: flex; gap: 16px; align-items: center; padding: 12px 20px; background: #0b1230; color: #dfe8ff; }
+  .toolbar button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 0; background: #8fd3ff; color: #08122c; font-weight: 600; cursor: pointer; }
+  .toolbar label { display: flex; align-items: center; gap: 6px; }
+  .toolbar input[type=number] { width: 52px; font: inherit; }
+  .toolbar .hint { opacity: .7; font-size: 14px; }
+  .page { width: 8.5in; height: 11in; margin: 24px auto; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.15); break-after: page; overflow: hidden; }
+  .page svg { display: block; width: 100%; height: 100%; }
+  @media print {
+    html, body { background: #fff; }
+    .toolbar { display: none; }
+    .page { margin: 0; box-shadow: none; }
+  }
+</style>
+<script src="/vendor/aruco/cv.js"></script>
+<script src="/vendor/aruco/aruco.js"></script>
+<script src="/vendor/aruco/dictionaries/aruco_4x4_1000.js"></script>
+</head>
+<body>
+<div class="toolbar">
+  <button onclick="window.print()">Print</button>
+  <label>Copies of each <input id="copies" type="number" min="1" max="50" value="1"></label>
+  <span class="hint">Print at 100% scale ("Actual size") on US Letter. Each page has 4 corner codes: don't trim them off.</span>
+</div>
+<div id="pages"></div>
+<script type="module">
+import { TEMPLATES, PAGE, BOX, NAME_BOX, MARKER, MARKER_DICT, markerIds, artworkSVG } from '/js/templates.js';
+
+const dict = new AR.Dictionary(MARKER_DICT);
+const markerSVG = (id, cx, cy) => {
+  const inner = dict.generateSVG(id).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const n = dict.markSize + 2; // viewBox size of generated marker
+  const s = MARKER.size;
+  return `<g transform="translate(${cx - s / 2} ${cy - s / 2}) scale(${s / n})" shape-rendering="crispEdges">${inner}</g>`;
+};
+
+function pageSVG(t) {
+  const ids = markerIds(t.id);
+  const markers = MARKER.centers.map(([x, y], k) => markerSVG(ids[k], x, y)).join('');
+  const snow = [[150, 860], [700, 860], [120, 980], [730, 975]]
+    .map(([x, y]) => `<text x="${x}" y="${y}" font-size="22" fill="#9db7d6" text-anchor="middle">❄</text>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}">
+    ${markers}
+    <text x="425" y="78" text-anchor="middle" font-size="40" font-weight="700" fill="#14213d" letter-spacing="1">${t.title}</text>
+    <text x="425" y="112" text-anchor="middle" font-size="16" fill="#4a5a78">${t.blurb}</text>
+    <rect x="${BOX.x}" y="${BOX.y}" width="${BOX.size}" height="${BOX.size}" rx="18" fill="none" stroke="#c9d6e8" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/>
+    <g transform="translate(${BOX.x} ${BOX.y})">${artworkSVG(t)}</g>
+    <text x="${NAME_BOX.x}" y="${NAME_BOX.y - 10}" font-size="15" fill="#7d8ca6">Your name (big letters!)</text>
+    <rect x="${NAME_BOX.x}" y="${NAME_BOX.y}" width="${NAME_BOX.w}" height="${NAME_BOX.h}" rx="12" fill="none" stroke="#bcc8da" stroke-width="2"/>
+    ${snow}
+    <text x="425" y="1012" text-anchor="middle" font-size="16" fill="#4a5a78">Use thick markers and bold colours, then hold the page up to the scanner.</text>
+    <text x="425" y="1036" text-anchor="middle" font-size="16" fill="#4a5a78">Hold it by the sides so all four corner codes stay visible.</text>
+  </svg>`;
+}
+
+function render() {
+  const copies = Math.max(1, Math.min(50, +document.getElementById('copies').value || 1));
+  let html = '';
+  for (const t of TEMPLATES) for (let i = 0; i < copies; i++) html += `<div class="page">${pageSVG(t)}</div>`;
+  document.getElementById('pages').innerHTML = html;
+}
+document.getElementById('copies').addEventListener('input', render);
+render();
+</script>
+</body>
+</html>
