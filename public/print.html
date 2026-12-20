@@ -3,20 +3,34 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="/favicon.svg">
-<title>Printable coloring templates · NYE Winter Wonderland</title>
+<title>Print sheets · NYE Winter Wonderland</title>
 <style>
   @page { size: letter; margin: 0; }
-  html, body { margin: 0; background: #e9edf3; font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; }
-  .toolbar { position: sticky; top: 0; z-index: 2; display: flex; gap: 16px; align-items: center; padding: 12px 20px; background: #0b1230; color: #dfe8ff; }
-  .toolbar button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 0; background: #8fd3ff; color: #08122c; font-weight: 600; cursor: pointer; }
-  .toolbar label { display: flex; align-items: center; gap: 6px; }
-  .toolbar input[type=number] { width: 52px; font: inherit; }
-  .toolbar .hint { opacity: .7; font-size: 14px; }
+  html, body { margin: 0; background: #e9edf3; font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; color: #14213d; }
+  .panel { background: #0b1230; color: #dfe8ff; padding: 22px 28px 26px; }
+  .panel h1 { margin: 0 0 4px; font-weight: 500; font-size: 26px; }
+  .panel .sub { margin: 0 0 16px; color: #9fb0d4; max-width: 900px; }
+  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  select, input[type=number] { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid #3a4a7a; background: #131c44; color: #dfe8ff; }
+  .counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .count { background: rgba(255,255,255,.06); border-radius: 14px; padding: 10px; text-align: center; }
+  .count img { width: 100%; aspect-ratio: 1; background: #fff; border-radius: 10px; display: block; }
+  .count b { display: block; font-weight: 500; margin: 6px 0; font-size: 14px; }
+  .count input { width: 64px; text-align: center; font-size: 18px; }
+  button { font: inherit; padding: 9px 18px; border-radius: 10px; border: 0; background: #8fd3ff; color: #08122c; font-weight: 600; cursor: pointer; }
+  button.small { padding: 5px 10px; font-size: 13px; background: rgba(255,255,255,.12); color: #dfe8ff; font-weight: 500; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { color: #b9e4ff; min-height: 1.4em; }
+  #status a { color: #8fd3ff; }
+  .batches { margin-top: 18px; font-size: 14px; color: #b5c4e0; }
+  .batches h2 { font-size: 16px; font-weight: 500; color: #dfe8ff; margin: 0 0 6px; }
+  .batches li { margin: 3px 0; } .batches a { color: #8fd3ff; }
+  .previewnote { text-align: center; color: #5a6a88; margin: 20px 0 0; font-size: 14px; }
   .page { width: 8.5in; height: 11in; margin: 24px auto; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.15); break-after: page; overflow: hidden; }
   .page svg { display: block; width: 100%; height: 100%; }
   @media print {
     html, body { background: #fff; }
-    .toolbar { display: none; }
+    .panel, .previewnote { display: none; }
     .page { margin: 0; box-shadow: none; }
   }
 </style>
@@ -25,21 +39,35 @@
 <script src="/vendor/aruco/dictionaries/aruco_4x4_1000.js"></script>
 </head>
 <body>
-<div class="toolbar">
-  <button onclick="window.print()">Print</button>
-  <label>Templates <select id="scene"><option value="all">All creatures</option></select></label>
-  <label>Copies of each <input id="copies" type="number" min="1" max="50" value="1"></label>
-  <span class="hint">Print at 100% scale ("Actual size") on US Letter. Don't trim off the codes. Every page is unique, so a drawing scanned again is recognised as an update.</span>
+<div class="panel">
+  <h1>Print sheets for the party</h1>
+  <p class="sub">Choose how many of each creature you want, then make one PDF to take to the printer. Every sheet in it is unique
+    (a hidden code at the bottom), so a drawing scanned twice is recognised as an update. The PDF and a list of the sheet
+    numbers it contains are saved in the <code>printed/</code> folder on this laptop.</p>
+  <div class="row">
+    <label>Show <select id="scene"><option value="all">All creatures</option></select></label>
+    <button class="small" id="setAll">Set all to…</button>
+    <button class="small" id="zero">Clear</button>
+  </div>
+  <div class="counts" id="counts"></div>
+  <div class="row">
+    <button id="make">Create PDF</button>
+    <span id="total"></span>
+    <span id="status"></span>
+  </div>
+  <div class="batches" id="batches"></div>
 </div>
+<p class="previewnote">Preview: one of each (without its hidden code). Print at 100% / "Actual size" on US Letter.</p>
 <div id="pages"></div>
 <script type="module">
 import { TEMPLATES, PAGE, BOX, NAME_BOX, MARKER, MARKER_DICT, SERIAL, markerIds, artworkSVG } from '/js/templates.js';
 import { SCENES } from '/js/scenes.js';
+import { makePdf } from '/js/pdfmaker.js';
 
-const sceneSel = document.getElementById('scene');
+const $ = (id) => document.getElementById(id);
+const sceneSel = $('scene');
 for (const [k, sc] of Object.entries(SCENES)) sceneSel.insertAdjacentHTML('beforeend', `<option value="${k}">${sc.label} (${sc.where})</option>`);
 sceneSel.value = new URLSearchParams(location.search).get('scene') || 'all';
-sceneSel.addEventListener('change', () => { history.replaceState(null, '', `?scene=${sceneSel.value}`); render(); });
 
 const dict = new AR.Dictionary(MARKER_DICT);
 const markerSVG = (id, cx, cy, s = MARKER.size) => {
@@ -54,7 +82,7 @@ function pageSVG(t, serial) {
   if (serial !== null && serial !== undefined) markers += markerSVG(SERIAL.base + serial, SERIAL.center[0], SERIAL.center[1], SERIAL.size); // no visible number: it's just for the scanner
   const snow = [[150, 860], [700, 860]]
     .map(([x, y]) => `<text x="${x}" y="${y}" font-size="22" fill="#9db7d6" text-anchor="middle">❄</text>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}" font-family="Avenir Next, Helvetica Neue, Arial, sans-serif">
     ${markers}
     <text x="425" y="78" text-anchor="middle" font-size="40" font-weight="700" fill="#14213d" letter-spacing="1">${t.title}</text>
     <text x="425" y="112" text-anchor="middle" font-size="16" fill="#4a5a78">${t.blurb}</text>
@@ -67,45 +95,67 @@ function pageSVG(t, serial) {
   </svg>`;
 }
 
-// Sheet numbers come from the server. Numbers fetched but not yet printed are kept (in this browser) and reused,
-// so reloading the page doesn't burn through them; once you print, the next render fetches fresh ones.
-// Without the server (?serials=0, e.g. for the static PDFs) pages have no sheet number.
-const useSerials = new URLSearchParams(location.search).get('serials') !== '0';
-const POOL = 'nye-unprinted-serials';
-const pool = () => { try { return JSON.parse(localStorage.getItem(POOL)) || {}; } catch { return {}; } };
-async function serialsFor(counts) {
-  if (!useSerials) return {};
-  const have = pool(), need = {};
-  for (const [k, n] of Object.entries(counts)) if ((have[k] || []).length < n) need[k] = n - (have[k] || []).length;
-  if (Object.keys(need).length) {
-    try {
-      const got = await (await fetch('/api/serials', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(need) })).json();
-      for (const [k, list] of Object.entries(got)) have[k] = [...(have[k] || []), ...list];
-      localStorage.setItem(POOL, JSON.stringify(have));
-    } catch { return {}; }
-  }
-  return have;
-}
-addEventListener('afterprint', () => { // these pages are on paper now: never hand their numbers out again
-  const have = pool();
-  for (const [k, n] of Object.entries(printedCounts)) have[k] = (have[k] || []).slice(n);
-  localStorage.setItem(POOL, JSON.stringify(have));
-  render();
-});
+const shown = () => { const keys = SCENES[sceneSel.value]?.templates; return TEMPLATES.filter((t) => !keys || keys.includes(t.key)); };
+const counts = {}; // remembered across scene filter changes
+const thumb = (t) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${BOX.x - 20} ${BOX.y - 20} ${BOX.size + 40} ${BOX.size + 40}"><rect x="0" y="0" width="${PAGE.w}" height="${PAGE.h}" fill="#fff"/><g transform="translate(${BOX.x} ${BOX.y})">${artworkSVG(t)}</g></svg>`;
 
-let printedCounts = {};
-async function render() {
-  const copies = Math.max(1, Math.min(50, +document.getElementById('copies').value || 1));
-  const keys = SCENES[sceneSel.value]?.templates;
-  const list = TEMPLATES.filter((t) => !keys || keys.includes(t.key));
-  printedCounts = Object.fromEntries(list.map((t) => [t.key, copies]));
-  const serials = await serialsFor(printedCounts);
-  let html = '';
-  for (const t of list) for (let i = 0; i < copies; i++) html += `<div class="page">${pageSVG(t, serials[t.key]?.[i])}</div>`;
-  document.getElementById('pages').innerHTML = html;
+function render() {
+  history.replaceState(null, '', `?scene=${sceneSel.value}`);
+  $('counts').innerHTML = shown().map((t) => `<label class="count">
+      <img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(thumb(t))}" alt="">
+      <b>${t.label}</b><input type="number" min="0" max="500" data-key="${t.key}" value="${counts[t.key] ?? 0}">
+    </label>`).join('');
+  $('pages').innerHTML = shown().map((t) => `<div class="page">${pageSVG(t)}</div>`).join('');
+  total();
 }
-document.getElementById('copies').addEventListener('input', render);
+function total() {
+  const n = shown().reduce((a, t) => a + (counts[t.key] || 0), 0);
+  $('total').textContent = n ? `${n} sheet${n === 1 ? '' : 's'}` : '';
+  $('make').disabled = !n;
+  return n;
+}
+$('counts').addEventListener('input', (e) => { const k = e.target.dataset.key; if (k) { counts[k] = Math.max(0, Math.min(500, e.target.value | 0)); total(); } });
+sceneSel.addEventListener('change', render);
+$('setAll').onclick = () => { const n = +prompt('How many of each?', '10'); if (n >= 0) { for (const t of shown()) counts[t.key] = Math.min(500, n | 0); render(); } };
+$('zero').onclick = () => { for (const t of shown()) counts[t.key] = 0; render(); };
+
+$('make').onclick = async () => {
+  const want = Object.fromEntries(shown().filter((t) => counts[t.key] > 0).map((t) => [t.key, counts[t.key]]));
+  $('make').disabled = true;
+  const status = $('status');
+  try {
+    status.textContent = 'Reserving sheet numbers…';
+    const res = await fetch('/api/print-batch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(want) });
+    if (!res.ok) throw new Error(await res.text());
+    const { batch, sheets } = await res.json();
+    const pages = [];
+    for (const t of TEMPLATES) for (const serial of sheets[t.key] || []) pages.push(pageSVG(t, serial));
+    const pdf = await makePdf(pages, { onProgress: (i, n) => { status.textContent = `Making the PDF: page ${Math.min(i + 1, n)} of ${n}…`; } });
+    status.textContent = 'Saving…';
+    const save = await fetch(`/api/print-batch/${batch}.pdf`, { method: 'PUT', headers: { 'content-type': 'application/pdf' }, body: pdf });
+    if (!save.ok) throw new Error(await save.text());
+    const saved = await save.json();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = `${batch}.pdf`; a.click(); // a copy in Downloads too
+    status.innerHTML = `Done: ${pages.length} sheets. Downloaded, and saved on this laptop as <code>${saved.pdf}</code>. <a href="/${saved.pdf}" target="_blank">Open it</a>`;
+    loadBatches();
+  } catch (e) {
+    console.error(e);
+    status.textContent = `Something went wrong: ${e.message || e}`;
+  }
+  $('make').disabled = !total();
+};
+
+async function loadBatches() {
+  try {
+    const log = await (await fetch('/api/print-batches')).json();
+    if (!log.length) { $('batches').innerHTML = ''; return; }
+    const label = Object.fromEntries(TEMPLATES.map((t) => [t.key, t.label]));
+    $('batches').innerHTML = `<h2>Printed so far</h2><ul>${log.slice().reverse().map((b) => `<li>${new Date(b.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}: ${b.total} sheets (${Object.entries(b.sheets).map(([k, l]) => `${l.length} ${label[k] || k}`).join(', ')})${b.pdf ? ` · <a href="/${b.pdf}" target="_blank">PDF</a>` : ' · PDF not saved'}</li>`).join('')}</ul>`;
+  } catch { /* server not running */ }
+}
+
 render();
+loadBatches();
 </script>
 </body>
 </html>

@@ -70,12 +70,19 @@ npm start
 
 ### 1. Choose a scene and print its templates
 
-Open the control panel at `http://localhost:8080/` and click a scene (more on scenes below). Then **print from
-`http://localhost:8080/print`** (with the server running). Choose the scene and how many copies of each.
+Open the control panel at `http://localhost:8080/` and click a scene (more on scenes below). Then open
+**`http://localhost:8080/print`** (with the server running):
 
-Every page printed from there carries a small fifth code at the bottom with a unique, invisible sheet number. If
-a guest adds to their drawing and scans the same page again, it's recognised as a new version of the same drawing
-(see "Re-scans" below). There's no number printed for anyone to see; it just works.
+1. Type how many of each creature you want (or use **Set all to…**).
+2. Click **Create PDF**. You get one PDF with every sheet, ready to take to a library or print shop. It downloads,
+   and is also saved on the laptop in `printed/`.
+3. `printed/printed-sheets.json` records every batch: when it was made, which sheet numbers of each creature it
+   contains, and where its PDF is. The print page lists past batches too.
+
+Every sheet carries a small fifth code at the bottom with a unique, invisible sheet number. If a guest adds to
+their drawing and scans the same page again, it's recognised as a new version of the same drawing (see
+"Re-scans" below). There's no number printed for anyone to see; it just works. Sheet numbers are never reused
+(until about 900 of one creature), so you can make more batches any time.
 
 The ready-made PDFs below have **no** sheet codes (every printout of a PDF would be identical), so re-scans of
 those pages count as new drawings. Use them only if you can't print from the print page:
@@ -271,6 +278,7 @@ ceiling), and a bloom pass adds the glow.
 
 ```
 server.js                    Node server, no dependencies: static files, uploads, live events, HTTPS
+printed/                     PDFs made on the print page + printed-sheets.json (not in git)
 templates*.pdf               Ready-to-print templates (winter = all nine, sky = the three flyers)
 public/
   index.html                 Control panel

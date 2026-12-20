@@ -2,3 +2,4 @@ node_modules/
 scans/
 certs/
 .DS_Store
+printed/
