@@ -255,9 +255,15 @@ export class Creature {
     else this.size = this.tpl.world * depthScale(this.y);
   }
 
-  leave() {
-    if (this.state === 'leave' || this.dead) return;
-    if (this.state === 'arrive') { this.leaveAfterArrival = true; return; }
+  // fade: vanish in a sparkle within ~2 s (used by "clear") instead of walking/flying all the way off-screen.
+  leave({ fade = false } = {}) {
+    if (this.dead) return;
+    if (fade && this.state !== 'gone' && this.state !== 'arrive') {
+      this.opacityTarget = 0;
+      this.world.particles.burst(this.x, this.y + this.size * 0.4, this.colors, 40, { speed: 110, life: 1.1, size: 6, grav: -15 });
+    }
+    if (this.state === 'leave') return;
+    if (this.state === 'arrive') { this.leaveAfterArrival = fade ? 'fade' : true; return; }
     if (this.state === 'gone') { this.dispose(); return; }
     this.releasePerch();
     if (this.key === 'skater') { this.setState('leave'); this.opacityTarget = 0; return; }

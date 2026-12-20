@@ -155,7 +155,7 @@ function updateArrival(dt) {
       for (const m of [a.title, a.name, a.by]) if (m) { scene.remove(m); m.geometry.dispose(); if (m !== a.name) { m.material.map.dispose(); } m.material.dispose(); }
       c.startLife(a.dest);
       c.glow = 0;
-      if (c.leaveAfterArrival) c.leave();
+      if (c.leaveAfterArrival) c.leave({ fade: c.leaveAfterArrival === 'fade' });
       arrivals.cur = null;
       enforceCap();
     }
@@ -194,6 +194,22 @@ function addDemo(key, arrive = true) {
   const sheet = renderSheet(tpl, { scale: 1.2 });
   const r = processScan(sheet, flatSheet(sheet, tpl, 1.2));
   addEntry({ id: `demo-${Date.now()}-${Math.random()}`, template: key, at: Date.now(), demo: true }, { arrive, image: r.image, name: r.name });
+}
+
+// Clear everything off the display. The server remembers when, so a reload doesn't bring them back
+// (new scans still arrive; "Bring back all drawings" in the control panel undoes it).
+function clearAll() {
+  for (const c of arrivals.queue) c.dispose();
+  arrivals.queue.length = 0;
+  world.creatures.forEach((c) => c.leave({ fade: true }));
+}
+
+// Undo a clear: everyone who isn't already on screen fades back in.
+function restoreAll() {
+  settings.clearedAt = 0;
+  const onScreen = new Set(world.creatures.filter((c) => !c.dead && c.state !== 'leave').map((c) => c.id));
+  for (const id of [...known]) if (!onScreen.has(id)) known.delete(id);
+  loadExisting();
 }
 
 function removeEntry(id) { for (const c of world.creatures) if (c.id === id) c.leave(); }
@@ -300,14 +316,15 @@ function connect() {
 function runCommand(cmd) {
   if (cmd.cmd === 'demo') for (let i = 0; i < (cmd.n || 1); i++) setTimeout(() => addDemo(cmd.template, cmd.arrive !== false), i * 150);
   if (cmd.cmd === 'midnight') midnight.test(cmd.seconds || 15);
-  if (cmd.cmd === 'clear') world.creatures.forEach((c) => c.leave());
+  if (cmd.cmd === 'clear') clearAll();
+  if (cmd.cmd === 'restore') restoreAll();
   if (cmd.cmd === 'reload') location.reload();
 }
 
 async function loadExisting() {
   try {
     const all = await (await fetch('/api/scans')).json();
-    const visible = all.filter((s) => !s.hidden && inScene(s.template)).slice(-CAP);
+    const visible = all.filter((s) => !s.hidden && inScene(s.template) && (s.at || 0) > (settings.clearedAt || 0)).slice(-CAP);
     visible.forEach((s, i) => setTimeout(() => addEntry(s, { arrive: false }), i * 120));
   } catch (e) { console.warn('no existing scans', e); }
 }
@@ -319,7 +336,8 @@ addEventListener('keydown', (e) => {
   if (k === 'd') addDemo(undefined, !e.shiftKey);
   if (k === 'm') midnight.test(15);
   if (k === 'c') midnight.toggleClock();
-  if (k === 'x') world.creatures.forEach((c) => c.leave());
+  if (k === 'x') fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cmd: 'clear' }) }).catch(clearAll);
+  if (k === 'b') fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cmd: 'restore' }) }).catch(restoreAll);
   if (k === 'h' || k === '?') $('help').classList.toggle('on');
   if (k === 'escape') $('help').classList.remove('on');
 });

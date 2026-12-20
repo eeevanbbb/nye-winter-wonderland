@@ -119,6 +119,10 @@ async function handle(req, res) {
     }
     if (p === '/api/command' && req.method === 'POST') {
       const cmd = JSON.parse(await readBody(req));
+      if (cmd.cmd === 'clear' || cmd.cmd === 'restore') {
+        settings = { ...settings, clearedAt: cmd.cmd === 'clear' ? Date.now() : 0 };
+        fs.writeFileSync(SETTINGS, JSON.stringify(settings, null, 1));
+      }
       broadcast('command', cmd);
       return json(res, 200, { ok: true, displays: clients.size });
     }

@@ -146,7 +146,8 @@ countdown 15 seconds from now.
 | **D** | Add a demo creature with the full entrance (**Shift+D** adds one quietly) |
 | **M** | Test midnight: countdown starts in 15 s |
 | **C** | Show/hide the corner countdown clock |
-| **X** | Send every creature away (they come back on reload) |
+| **X** | Send every creature away. They stay away after a reload; new drawings still arrive. Same as "Clear the wall" in the control panel |
+| **B** | Bring everyone back. Same as "Bring back all drawings" in the control panel |
 | **H** | Help overlay |
 
 ### Control panel: `http://localhost:8080/`
