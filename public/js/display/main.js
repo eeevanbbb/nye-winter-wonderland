@@ -234,7 +234,7 @@ const midnight = (() => {
       el.clock.classList.add('on');
     } else el.clock.classList.remove('on');
     // big countdown
-    if (remaining > 0 && remaining <= 10.5) {
+    if (remaining > 0 && remaining <= 10) {
       const n = Math.ceil(remaining);
       if (el.count.dataset.n !== String(n)) {
         el.count.dataset.n = n; el.count.textContent = n;

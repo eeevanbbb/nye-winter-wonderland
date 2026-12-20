@@ -53,6 +53,9 @@ const SKY_FRAG = /* glsl */`
     col += vec3(0.75, 0.8, 1.0) * 0.18 * exp(-md / 60.0);
     col = mix(col, vec3(0.96, 0.95, 0.88) * (0.84 + 0.2 * fbm((p - mc) * 0.08)), smoothstep(29.5, 28.0, md));
 
+    // dense dark canopy around the edges, where the trees are rooted, so no open sky shows at their bases
+    float edgeD = min(min(p.x, uW - p.x), min(p.y, 1000.0 - p.y)) + 45.0 * (fbm(p * 0.02) - 0.5);
+    col = mix(vec3(0.008, 0.02, 0.032), col, smoothstep(10.0, 120.0, edgeD));
     col *= uDim;
     gl_FragColor = vec4(lin(col), 1.0);
   }
@@ -108,10 +111,12 @@ export class SkyBackdrop {
     }));
     this.bg.renderOrder = ORDER.bg;
     scene.add(this.bg);
+    // Seen from below, pines are near-black silhouettes with just a little frost catching the light.
+    const look = { dark: '#010407', mid: '#04101a', snowAmt: 0.3 };
     this.pines = [
-      makePine({ w: 384, h: 1024, tiers: 10, seed: 41, dark: '#030b12', mid: '#081a26' }),
-      makePine({ w: 384, h: 1024, tiers: 9, seed: 7, dark: '#030b12', mid: '#081a26' }),
-      makePine({ w: 384, h: 1024, tiers: 11, seed: 19, dark: '#030b12', mid: '#081a26' }),
+      makePine({ w: 440, h: 1024, tiers: 10, seed: 41, ...look }),
+      makePine({ w: 440, h: 1024, tiers: 9, seed: 7, ...look }),
+      makePine({ w: 440, h: 1024, tiers: 11, seed: 19, ...look }),
     ];
     this.trees = new THREE.Group();
     scene.add(this.trees);
@@ -128,19 +133,34 @@ export class SkyBackdrop {
     this.bg.material.uniforms.uW.value = W;
     this.snow.material.uniforms.uW.value = W; this.snow.material.uniforms.uPx.value = pxPerUnit;
     this.trees.clear();
-    // Pine tops pointing in toward the middle from all around the edge, like looking up from the forest floor.
+    // Looking up from the forest floor: every trunk is rooted beyond the screen edge and the pines lean in
+    // toward the middle. Two rings: a dense back ring of shorter, hazier trees and a front ring of tall dark ones.
     let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const c = { x: W / 2, y: 500 }, n = 22;
-    for (let i = 0; i < n; i++) {
-      const th = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
-      const p = this.pines[i % this.pines.length];
-      const L = 210 + rnd() * 150;
-      const base = { x: c.x + Math.cos(th) * (W / 2 + 90), y: c.y + Math.sin(th) * 600 };
-      const dx = c.x - base.x, dy = c.y - base.y, dl = Math.hypot(dx, dy);
-      const m = spriteMesh(p.tex, L * p.aspect, L, ORDER.bigTrees, 0x5d6c94);
-      m.position.set(base.x + (dx / dl) * L * 0.45, base.y + (dy / dl) * L * 0.45, 0);
-      m.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
-      this.trees.add(m);
+    const c = { x: W / 2, y: 500 };
+    // Where a ray from the centre at angle th leaves the screen (plus a margin), so the base is always off-screen.
+    const edge = (th, margin) => {
+      const dx = Math.cos(th), dy = Math.sin(th);
+      const t = Math.min((W / 2 + margin) / Math.max(1e-6, Math.abs(dx)), (500 + margin) / Math.max(1e-6, Math.abs(dy)));
+      return { x: c.x + dx * t, y: c.y + dy * t };
+    };
+    const rings = [
+      { n: 34, len: [150, 240], tint: 0x6f7ea6, order: ORDER.bigTrees - 1 },
+      { n: 20, len: [250, 380], tint: 0x9aa6c6, order: ORDER.bigTrees },
+    ];
+    for (const ring of rings) {
+      for (let i = 0; i < ring.n; i++) {
+        const th = ((i + rnd() * 0.6) / ring.n) * Math.PI * 2;
+        const p = this.pines[Math.floor(rnd() * this.pines.length)];
+        const inside = ring.len[0] + rnd() * (ring.len[1] - ring.len[0]); // how far it reaches into view
+        const hidden = 140;                                                  // trunk and lowest branches past the edge
+        const base = edge(th, hidden);
+        const L = inside + hidden;
+        const dx = c.x - base.x, dy = c.y - base.y, dl = Math.hypot(dx, dy);
+        const m = spriteMesh(p.tex, L * p.aspect * 1.15, L, ring.order, ring.tint);
+        m.position.set(base.x + (dx / dl) * L * 0.5, base.y + (dy / dl) * L * 0.5, 0);
+        m.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+        this.trees.add(m);
+      }
     }
   }
 

@@ -124,7 +124,7 @@ export const WORLD_VERT = /* glsl */`
 `;
 
 // ------------------------------------------------------------------ pine trees (canvas textures)
-export function makePine({ w = 256, h = 512, tiers = 7, seed = 1, snow = 1, dark = '#04101a', mid = '#0b2231' } = {}) {
+export function makePine({ w = 256, h = 512, tiers = 7, seed = 1, snow = 1, snowAmt = 1, dark = '#04101a', mid = '#0b2231' } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -154,14 +154,14 @@ export function makePine({ w = 256, h = 512, tiers = 7, seed = 1, snow = 1, dark
         for (let u = 0.08; u < 0.95; u += 0.035 + rnd() * 0.05) {
           const bx = (1 - u) * (1 - u) * cx + 2 * (1 - u) * u * (cx + side * half * 0.45) + u * u * (cx + side * half * 0.95);
           const by = (1 - u) * (1 - u) * yTop + 2 * (1 - u) * u * ctrlY + u * u * yBot;
-          if (rnd() < 0.3) continue;
+          if (rnd() < 1 - 0.7 * snowAmt) continue;
           const r = h * (0.0035 + 0.006 * rnd()) * (0.7 + u * 0.8);
-          ctx.fillStyle = `rgba(${190 + rnd() * 30},${208 + rnd() * 25},250,${0.6 + rnd() * 0.3})`;
+          ctx.fillStyle = `rgba(${190 + rnd() * 30},${208 + rnd() * 25},250,${(0.6 + rnd() * 0.3) * Math.min(1, snowAmt * 1.5)})`;
           ctx.beginPath(); ctx.ellipse(bx - side * r * 0.4, by + r * 0.5, r * 1.6, r, side * 0.5, 0, 7); ctx.fill();
         }
       }
       ctx.fillStyle = 'rgba(185,205,245,0.8)';
-      for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.ellipse(cx + (rnd() - 0.5) * half * 1.5, yBot - 2 - rnd() * 4, 4 + rnd() * 7, 2.5, 0, 0, 7); ctx.fill(); }
+      for (let k = 0; k < Math.round(5 * snowAmt); k++) { ctx.beginPath(); ctx.ellipse(cx + (rnd() - 0.5) * half * 1.5, yBot - 2 - rnd() * 4, 4 + rnd() * 7, 2.5, 0, 0, 7); ctx.fill(); }
     }
     if (i > 1) { perches.push([(cx - half * 0.8) / w, 1 - (yBot - 8) / h]); perches.push([(cx + half * 0.8) / w, 1 - (yBot - 8) / h]); }
   }
