@@ -55,7 +55,7 @@ const SKY_FRAG = /* glsl */`
 
     // dense dark canopy around the edges, where the trees are rooted, so no open sky shows at their bases
     float edgeD = min(min(p.x, uW - p.x), min(p.y, 1000.0 - p.y)) + 45.0 * (fbm(p * 0.02) - 0.5);
-    col = mix(vec3(0.008, 0.02, 0.032), col, smoothstep(10.0, 120.0, edgeD));
+    col = mix(vec3(0.008, 0.02, 0.032), col, smoothstep(0.0, 70.0, edgeD));
     col *= uDim;
     gl_FragColor = vec4(lin(col), 1.0);
   }
@@ -144,8 +144,8 @@ export class SkyBackdrop {
       return { x: c.x + dx * t, y: c.y + dy * t };
     };
     const rings = [
-      { n: 34, len: [150, 240], tint: 0x6f7ea6, order: ORDER.bigTrees - 1 },
-      { n: 20, len: [250, 380], tint: 0x9aa6c6, order: ORDER.bigTrees },
+      { n: 18, len: [110, 180], tint: 0x6f7ea6, order: ORDER.bigTrees - 1 },
+      { n: 11, len: [190, 290], tint: 0x9aa6c6, order: ORDER.bigTrees },
     ];
     for (const ring of rings) {
       for (let i = 0; i < ring.n; i++) {
