@@ -4,7 +4,8 @@ A teamLab-style party installation. Guests colour in a printed creature, hold it
 come alive in a projected winter night. There are two scenes, and you can switch between them or run both at once:
 
 - **Winter Wonderland** (for a wall): owls soar and perch in the pines, deer wander and graze, party penguins
-  waddle and hop, and ice skaters glide and spin across a frozen pond.
+  waddle and hop, ice skaters glide and spin across a frozen pond, and snow geese, wish lanterns and snowflakes
+  drift through the sky above. All seven creatures live here.
 - **Night Sky** (for the ceiling): you're lying on your back in a snowy forest looking straight up. Owls, snow
   geese flying in V formation, glowing wish lanterns and spinning snowflakes drift in every direction under an
   aurora, with no "up", so it reads from anywhere in the room.
@@ -73,9 +74,8 @@ scene's templates:
 
 | Scene | Creatures | Ready-to-print PDF |
 |---|---|---|
-| Winter Wonderland | Snowy Owl, Winter Deer, Party Penguin, Ice Skater | [`templates-winter.pdf`](templates-winter.pdf) |
+| Winter Wonderland | all seven | [`templates-winter.pdf`](templates-winter.pdf) |
 | Night Sky | Snowy Owl, Snow Goose, Wish Lantern, Snowflake | [`templates-sky.pdf`](templates-sky.pdf) |
-| Both | all seven | [`templates.pdf`](templates.pdf) |
 
 Or open `http://localhost:8080/print`, which lets you choose a scene and print several copies of each.
 
@@ -98,8 +98,8 @@ On the projector laptop, open **`http://localhost:8080/display`** and press **F*
   that scene within a second, and the choice is remembered across restarts.
 - **Two projectors at once** (for example the wall *and* the ceiling): open each scene's **Pinned display** link
   (`/display?scene=winter` and `/display?scene=sky`) on its own projector. A pinned display ignores the switcher.
-- **Each scene only shows its own creatures.** A scanned deer appears on the Winter Wonderland display, a
-  wish lantern on the Night Sky display, and an owl on both. A scan made for a scene that isn't showing is still
+- **Each scene only shows its own creatures.** Winter Wonderland shows all seven; Night Sky shows only the
+  flyers (owl, goose, lantern, snowflake), so a scanned deer appears on the wall but not the ceiling. A scan made for a scene that isn't showing is still
   saved, and appears when that scene is shown.
 - On the ceiling, point the projector straight up and let the image fill as much of the ceiling as you can.
   Arrival titles and the countdown read from the projector's "bottom" edge, so put that edge toward where
@@ -237,7 +237,7 @@ ceiling), and a bloom pass adds the glow.
 
 ```
 server.js                    Node server, no dependencies: static files, uploads, live events, HTTPS
-templates*.pdf               Ready-to-print templates (all, winter, sky)
+templates*.pdf               Ready-to-print templates (winter = all seven, sky = the four flyers)
 public/
   index.html                 Control panel
   display.html               Projector page

@@ -4,6 +4,7 @@ import { byKey } from '../templates.js';
 import { ORDER, HORIZON, pond, inPond } from './scene.js';
 
 const SEG = 28;
+const SEG_FOR = { deer: 64 }; // the deer's legs are close together, so it needs a finer mesh
 let SCENE = 'winter';
 export const setSceneName = (n) => { SCENE = n; };
 const angWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -32,13 +33,23 @@ export const RIGS = {
     return [x, y];
   },
   deer(x, y, p, tpl) {
-    if (y > 418) {
+    // Legs swing from the hip. A single mesh can't let two legs overlap, so each leg only ever swings
+    // *away* from its neighbour (the outer leg of each pair swings outward, the inner one inward), and its
+    // influence fades smoothly across its width: the legs step without tearing into each other.
+    const hip = 428;
+    if (y > hip - 12) {
+      let wsum = 0, th = 0, cx = 0;
       for (const leg of tpl.legs) {
-        if (x >= leg.x0 && x < leg.x1) {
-          const th = p.walkAmt * 0.34 * Math.sin(p.walk + leg.phase), r = y - 418;
-          x += r * Math.sin(th); y = 418 + r * Math.cos(th);
-          break;
-        }
+        const c = (leg.x0 + leg.x1) / 2, half = (leg.x1 - leg.x0) / 2;
+        const w = Math.exp(-Math.pow(Math.abs(x - c) / (half * 0.95), 6));
+        const pairMid = leg.x0 === tpl.legs.find((l) => l.x1 === leg.x0)?.x1 ? leg.x0 : leg.x1; // shared edge of the pair
+        const dir = Math.sign(c - pairMid) || 1;
+        wsum += w; th += w * dir * (1 - Math.cos(p.walk + leg.phase)) / 2; cx += w * c;
+      }
+      if (wsum > 1e-3) {
+        const a = p.walkAmt * 0.36 * (th / wsum) * Math.min(1, wsum) * smooth(hip - 12, hip + 28, y);
+        const px = cx / wsum, dx = x - px, dy = y - hip, ca = Math.cos(a), sa = Math.sin(a);
+        x = px + dx * ca + dy * sa; y = hip - dx * sa + dy * ca;
       }
     }
     const w = smooth(470, 560, x) * (1 - smooth(330, 430, y));
@@ -142,8 +153,12 @@ export async function loadCanvas(url) {
 // ------------------------------------------------------------------ habitat
 export function depthScale(y) { return lerp(1.12, 0.58, clamp(y / HORIZON)); }
 
+// Creatures that drift freely through the air (everywhere on the ceiling; in the sky above the meadow on the wall).
+export const FREE_FLYERS = new Set(['goose', 'lantern', 'snowflake']);
+
 export function randomSpot(key, W) {
   if (SCENE === 'sky') return { x: rand(0.1, 0.9) * W, y: rand(110, 890) };
+  if (FREE_FLYERS.has(key)) return { x: rand(0.08, 0.92) * W, y: rand(540, 910) };
   if (key === 'owl') return { x: rand(0.12, 0.88) * W, y: rand(560, 860) };
   if (key === 'skater') {
     const ang = rand(0, TAU), k = rand(0.45, 0.8), p = pond(W);
@@ -168,7 +183,7 @@ export class Creature {
     Object.assign(this, assets); // tex, nameTex, colors, avg, nameAspect
     this.rig = RIGS[this.key];
 
-    this.geo = new THREE.PlaneGeometry(1, 1, SEG, SEG);
+    this.geo = new THREE.PlaneGeometry(1, 1, SEG_FOR[this.key] || SEG, SEG_FOR[this.key] || SEG);
     const uv = this.geo.attributes.uv.array;
     this.base = new Float32Array((uv.length / 2) * 2);
     for (let i = 0; i < uv.length / 2; i++) { this.base[i * 2] = uv[i * 2] * 700; this.base[i * 2 + 1] = (1 - uv[i * 2 + 1]) * 700; }
@@ -206,7 +221,8 @@ export class Creature {
     this.trailT = 0;
     this.dead = false;
     this.sky = SCENE === 'sky';
-    this.depth = rand(0.72, 1.12); // sky scene: nearer creatures are bigger and drawn on top
+    this.free = this.sky ? this.key !== 'owl' : FREE_FLYERS.has(this.key);
+    this.depth = this.sky ? rand(0.72, 1.12) : rand(0.62, 0.86); // nearer creatures are bigger (and on the ceiling, drawn on top)
     this.seed = rand(0, 100);
     this.spin = rand(0.2, 0.45) * (Math.random() < 0.5 ? -1 : 1);
     this.followers = { '-1': null, '1': null };
@@ -223,7 +239,7 @@ export class Creature {
     this.sizeMul = 1;
     this.opacityTarget = 1;
     this.haloAmt = this.baseHalo;
-    if (this.sky && this.key !== 'owl') {
+    if (this.free) {
       this.target = randomSpot(this.key, this.W);
       const a = rand(0, TAU);
       this.vx = Math.cos(a) * 40; this.vy = Math.sin(a) * 40;
@@ -244,13 +260,13 @@ export class Creature {
 
   // Resting size at a habitat spot (used when an arrival shrinks into place).
   sizeAt(spot) {
-    if (this.sky) return this.tpl.world * this.depth;
+    if (this.sky || this.free) return this.tpl.world * this.depth;
     if (this.key === 'owl') return this.tpl.world;
     return this.tpl.world * depthScale(spot.y);
   }
 
   updateSize() {
-    if (this.sky) { this.size = this.tpl.world * this.depth; return; }
+    if (this.sky || this.free) { this.size = this.tpl.world * this.depth; return; }
     if (this.key === 'owl') this.size = this.tpl.world * (this.state === 'perch' ? 0.72 : 1);
     else this.size = this.tpl.world * depthScale(this.y);
   }
@@ -268,7 +284,7 @@ export class Creature {
     this.releasePerch();
     if (this.key === 'skater') { this.setState('leave'); this.opacityTarget = 0; return; }
     this.leaveFlock();
-    if (this.sky) { // fly out past the nearest edge
+    if (this.sky || this.free) { // fly out past the nearest edge
       const dx = this.x - this.W / 2, dy = this.y - 500, d = Math.hypot(dx, dy) || 1;
       this.target = { x: this.W / 2 + (dx / d) * this.W * 1.2, y: 500 + (dy / d) * this.W * 1.2 };
       this.setState('leave');
@@ -333,7 +349,7 @@ export class Creature {
     let order;
     if (this.state === 'arrive') order = ORDER.arrival;
     else if (this.sky) order = ORDER.ground + this.depth * 300 + (this.state === 'launch' ? 400 : 0);
-    else if (this.key === 'owl' || this.state === 'launch') order = this.state === 'perch' ? ORDER.perched : ORDER.flying;
+    else if (this.key === 'owl' || this.free || this.state === 'launch') order = this.state === 'perch' ? ORDER.perched : ORDER.flying;
     else order = ORDER.ground + (500 - this.y);
     this.mesh.renderOrder = order; this.halo.renderOrder = order - 0.5;
     if (this.nameMesh) {
