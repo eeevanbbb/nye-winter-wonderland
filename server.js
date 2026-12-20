@@ -117,6 +117,21 @@ async function handle(req, res) {
       broadcast(s.hidden ? 'hide' : 'scan', s);
       return json(res, 200, s);
     }
+    if (p === '/api/delete' && req.method === 'POST') { // permanent: removes the entry and its image files
+      const { id } = JSON.parse(await readBody(req));
+      const i = scans.findIndex((x) => x.id === id);
+      if (i < 0) return json(res, 404, { error: 'unknown id' });
+      const [s] = scans.splice(i, 1);
+      saveIndex();
+      for (const url of [s.image, s.name, s.page]) {
+        if (!url) continue;
+        const file = path.join(SCANS, path.basename(url)); // basename: never touch anything outside scans/
+        fs.rm(file, { force: true }, () => {});
+      }
+      broadcast('hide', s); // displays remove it the same way as a hide
+      console.log(`🗑  deleted ${s.id}`);
+      return json(res, 200, { ok: true });
+    }
     if (p === '/api/command' && req.method === 'POST') {
       const cmd = JSON.parse(await readBody(req));
       if (cmd.cmd === 'clear' || cmd.cmd === 'restore') {

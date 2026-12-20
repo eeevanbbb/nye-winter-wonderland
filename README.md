@@ -158,7 +158,8 @@ clearing the wall and reloading the display. Handy when the display is fullscree
 ### Gallery: `http://localhost:8080/gallery`
 
 Every drawing of the night with the guest's name. **Hide** removes a drawing from the wall immediately, for when
-someone draws something rude. Every scan is also saved to `scans/` as a keepsake: the cut-out creature, the name,
+someone draws something rude; **Show** brings it back. **Delete** removes a drawing permanently, from every
+projector and from `scans/`, after a confirmation (it can't be undone). Every scan is also saved to `scans/` as a keepsake: the cut-out creature, the name,
 and a flattened copy of the whole page.
 
 ### Display URL options

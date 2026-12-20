@@ -19,6 +19,18 @@
   .meta { display: flex; justify-content: space-between; align-items: center; color: #8fa3c8; font-size: 13px; margin-top: 6px; }
   button { font: inherit; font-size: 12px; color: #e9f2ff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
   a { color: #9fd8ff; }
+  .btns { display: flex; gap: 6px; }
+  button.del { color: #ffb4b4; border-color: rgba(255,120,120,.35); }
+  button.del:hover { background: rgba(255,90,90,.18); }
+  dialog { background: #111a3d; color: #e9f2ff; border: 1px solid rgba(255,120,120,.4); border-radius: 18px; padding: 24px 26px; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  dialog::backdrop { background: rgba(3,6,18,.7); backdrop-filter: blur(3px); }
+  dialog h2 { margin: 0 0 10px; font-weight: 500; font-size: 21px; }
+  dialog p { color: #b5c4e0; margin: 0 0 14px; }
+  dialog img { width: 150px; height: 150px; object-fit: contain; display: block; margin: 0 auto 14px; background: radial-gradient(circle, #1d2b5e, #0d1433); border-radius: 12px; }
+  dialog .row { display: flex; gap: 10px; justify-content: flex-end; }
+  dialog button { font-size: 15px; padding: 8px 16px; border-radius: 10px; }
+  dialog button.danger { background: #c83c4b; border-color: #e0606c; font-weight: 600; }
+  dialog button.danger:hover { background: #dc4a5a; }
 </style>
 </head>
 <body>
@@ -27,10 +39,22 @@
   <label><input type="checkbox" id="showDemo"> show demo scans</label>
 </header>
 <div class="grid" id="grid"></div>
-<script>
-  const label = { owl: 'Snowy Owl', deer: 'Winter Deer', penguin: 'Party Penguin', skater: 'Ice Skater' };
+<dialog id="confirm">
+  <h2>Delete this drawing forever?</h2>
+  <img id="confirmImg" alt="">
+  <p>It will disappear from every projector, and the scan files will be deleted from this laptop. <b>This can't be undone.</b> (To take it off the wall but keep it, use Hide instead.)</p>
+  <form method="dialog" class="row">
+    <button value="cancel" autofocus>Cancel</button>
+    <button value="delete" class="danger">Delete forever</button>
+  </form>
+</dialog>
+<script type="module">
+  import { byKey } from '/js/templates.js';
+  const label = Object.fromEntries(Object.entries(byKey).map(([k, t]) => [k, t.label]));
+  let byId = {};
   async function render() {
     const scans = (await (await fetch('/api/scans')).json()).filter((s) => document.getElementById('showDemo').checked || !s.demo).reverse();
+    byId = Object.fromEntries(scans.map((s) => [s.id, s]));
     document.getElementById('count').textContent = `${scans.length} drawings`;
     document.getElementById('grid').innerHTML = scans.map((s) => `
       <div class="item ${s.hidden ? 'hidden' : ''}">
@@ -38,11 +62,28 @@
         ${s.name ? `<img class="name" src="${s.name}" alt="">` : ''}
         <div class="meta">
           <span>${label[s.template] || s.template} · ${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${s.page ? ` · <a href="${s.page}" target="_blank">page</a>` : ''}</span>
-          <button data-id="${s.id}" data-hidden="${!!s.hidden}">${s.hidden ? 'Show' : 'Hide'}</button>
+          <span class="btns">
+            <button data-id="${s.id}" data-hidden="${!!s.hidden}">${s.hidden ? 'Show' : 'Hide'}</button>
+            <button class="del" data-delete="${s.id}" title="Delete permanently">Delete</button>
+          </span>
         </div>
       </div>`).join('');
   }
+  const dlg = document.getElementById('confirm');
+  function confirmDelete(s) {
+    document.getElementById('confirmImg').src = s.image;
+    dlg.returnValue = '';
+    dlg.showModal();
+    return new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue === 'delete'), { once: true }));
+  }
   document.getElementById('grid').onclick = async (e) => {
+    const d = e.target.closest('button[data-delete]');
+    if (d) {
+      if (!(await confirmDelete(byId[d.dataset.delete]))) return;
+      const r = await fetch('/api/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: d.dataset.delete }) });
+      if (!r.ok) alert('Could not delete: ' + (await r.text()));
+      return render();
+    }
     const b = e.target.closest('button[data-id]');
     if (!b) return;
     await fetch('/api/hide', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.id, hidden: b.dataset.hidden !== 'true' }) });
