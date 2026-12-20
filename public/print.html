@@ -29,11 +29,11 @@
   <button onclick="window.print()">Print</button>
   <label>Templates <select id="scene"><option value="all">All creatures</option></select></label>
   <label>Copies of each <input id="copies" type="number" min="1" max="50" value="1"></label>
-  <span class="hint">Print at 100% scale ("Actual size") on US Letter. Each page has 4 corner codes: don't trim them off.</span>
+  <span class="hint">Print at 100% scale ("Actual size") on US Letter. Don't trim off the codes. Every page is unique, so a drawing scanned again is recognised as an update.</span>
 </div>
 <div id="pages"></div>
 <script type="module">
-import { TEMPLATES, PAGE, BOX, NAME_BOX, MARKER, MARKER_DICT, markerIds, artworkSVG } from '/js/templates.js';
+import { TEMPLATES, PAGE, BOX, NAME_BOX, MARKER, MARKER_DICT, SERIAL, markerIds, artworkSVG } from '/js/templates.js';
 import { SCENES } from '/js/scenes.js';
 
 const sceneSel = document.getElementById('scene');
@@ -42,17 +42,17 @@ sceneSel.value = new URLSearchParams(location.search).get('scene') || 'all';
 sceneSel.addEventListener('change', () => { history.replaceState(null, '', `?scene=${sceneSel.value}`); render(); });
 
 const dict = new AR.Dictionary(MARKER_DICT);
-const markerSVG = (id, cx, cy) => {
+const markerSVG = (id, cx, cy, s = MARKER.size) => {
   const inner = dict.generateSVG(id).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const n = dict.markSize + 2; // viewBox size of generated marker
-  const s = MARKER.size;
   return `<g transform="translate(${cx - s / 2} ${cy - s / 2}) scale(${s / n})" shape-rendering="crispEdges">${inner}</g>`;
 };
 
-function pageSVG(t) {
+function pageSVG(t, serial) {
   const ids = markerIds(t.id);
-  const markers = MARKER.centers.map(([x, y], k) => markerSVG(ids[k], x, y)).join('');
-  const snow = [[150, 860], [700, 860], [120, 980], [730, 975]]
+  let markers = MARKER.centers.map(([x, y], k) => markerSVG(ids[k], x, y)).join('');
+  if (serial !== null && serial !== undefined) markers += markerSVG(SERIAL.base + serial, SERIAL.center[0], SERIAL.center[1], SERIAL.size); // no visible number: it's just for the scanner
+  const snow = [[150, 860], [700, 860]]
     .map(([x, y]) => `<text x="${x}" y="${y}" font-size="22" fill="#9db7d6" text-anchor="middle">❄</text>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PAGE.w} ${PAGE.h}">
     ${markers}
@@ -63,16 +63,45 @@ function pageSVG(t) {
     <text x="${NAME_BOX.x}" y="${NAME_BOX.y - 10}" font-size="15" fill="#7d8ca6">Your name (big letters!)</text>
     <rect x="${NAME_BOX.x}" y="${NAME_BOX.y}" width="${NAME_BOX.w}" height="${NAME_BOX.h}" rx="12" fill="none" stroke="#bcc8da" stroke-width="2"/>
     ${snow}
-    <text x="425" y="1012" text-anchor="middle" font-size="16" fill="#4a5a78">Use thick markers and bold colours, then hold the page up to the scanner.</text>
-    <text x="425" y="1036" text-anchor="middle" font-size="16" fill="#4a5a78">Hold it by the sides so all four corner codes stay visible.</text>
+    <text x="425" y="988" text-anchor="middle" font-size="15" fill="#4a5a78">Use thick markers and bold colours. Hold the page by its sides so every code stays visible.</text>
   </svg>`;
 }
 
-function render() {
+// Sheet numbers come from the server. Numbers fetched but not yet printed are kept (in this browser) and reused,
+// so reloading the page doesn't burn through them; once you print, the next render fetches fresh ones.
+// Without the server (?serials=0, e.g. for the static PDFs) pages have no sheet number.
+const useSerials = new URLSearchParams(location.search).get('serials') !== '0';
+const POOL = 'nye-unprinted-serials';
+const pool = () => { try { return JSON.parse(localStorage.getItem(POOL)) || {}; } catch { return {}; } };
+async function serialsFor(counts) {
+  if (!useSerials) return {};
+  const have = pool(), need = {};
+  for (const [k, n] of Object.entries(counts)) if ((have[k] || []).length < n) need[k] = n - (have[k] || []).length;
+  if (Object.keys(need).length) {
+    try {
+      const got = await (await fetch('/api/serials', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(need) })).json();
+      for (const [k, list] of Object.entries(got)) have[k] = [...(have[k] || []), ...list];
+      localStorage.setItem(POOL, JSON.stringify(have));
+    } catch { return {}; }
+  }
+  return have;
+}
+addEventListener('afterprint', () => { // these pages are on paper now: never hand their numbers out again
+  const have = pool();
+  for (const [k, n] of Object.entries(printedCounts)) have[k] = (have[k] || []).slice(n);
+  localStorage.setItem(POOL, JSON.stringify(have));
+  render();
+});
+
+let printedCounts = {};
+async function render() {
   const copies = Math.max(1, Math.min(50, +document.getElementById('copies').value || 1));
-  let html = '';
   const keys = SCENES[sceneSel.value]?.templates;
-  for (const t of TEMPLATES.filter((t) => !keys || keys.includes(t.key))) for (let i = 0; i < copies; i++) html += `<div class="page">${pageSVG(t)}</div>`;
+  const list = TEMPLATES.filter((t) => !keys || keys.includes(t.key));
+  printedCounts = Object.fromEntries(list.map((t) => [t.key, copies]));
+  const serials = await serialsFor(printedCounts);
+  let html = '';
+  for (const t of list) for (let i = 0; i < copies; i++) html += `<div class="page">${pageSVG(t, serials[t.key]?.[i])}</div>`;
   document.getElementById('pages').innerHTML = html;
 }
 document.getElementById('copies').addEventListener('input', render);

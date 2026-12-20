@@ -8,6 +8,7 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SCENES, DEFAULT_SCENE } from './public/js/scenes.js';
+import { SERIAL, byKey } from './public/js/templates.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const HTTP_PORT = Number(process.env.PORT || 8080);
@@ -31,7 +32,8 @@ let scans = [];
 try { scans = JSON.parse(fs.readFileSync(INDEX, 'utf8')); } catch { scans = []; }
 const saveIndex = () => fs.writeFileSync(INDEX, JSON.stringify(scans, null, 1));
 const SETTINGS = path.join(SCANS, 'settings.json');
-let settings = { scene: DEFAULT_SCENE };
+const SERIALS = path.join(SCANS, 'serials.json'); // next sheet number to print, per template
+let settings = { scene: DEFAULT_SCENE, revisions: 'latest' }; // revisions: 'latest' (a re-scanned sheet replaces its creature) | 'all'
 try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS, 'utf8')) }; } catch { /* first run */ }
 
 // ------------------------------------------------------------------ live events (Server-Sent Events)
@@ -87,11 +89,25 @@ async function handle(req, res) {
     if (p === '/api/settings' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
       if (body.scene && !SCENES[body.scene]) return json(res, 400, { error: 'unknown scene' });
-      settings = { ...settings, ...(body.scene ? { scene: body.scene } : {}) };
+      if (body.revisions && !['latest', 'all'].includes(body.revisions)) return json(res, 400, { error: 'revisions must be latest or all' });
+      settings = { ...settings, ...(body.scene ? { scene: body.scene } : {}), ...(body.revisions ? { revisions: body.revisions } : {}) };
       fs.writeFileSync(SETTINGS, JSON.stringify(settings, null, 1));
       broadcast('settings', settings);
-      console.log(`🎬 scene: ${SCENES[settings.scene].label}`);
+      console.log(`🎬 scene: ${SCENES[settings.scene].label}, re-scans: ${settings.revisions === 'all' ? 'all versions' : 'latest only'}`);
       return json(res, 200, { ...settings, displays: clients.size });
+    }
+    if (p === '/api/serials' && req.method === 'POST') { // fresh sheet numbers for the print page: { owl: 3, ... }
+      const want = JSON.parse(await readBody(req));
+      let next = {};
+      try { next = JSON.parse(fs.readFileSync(SERIALS, 'utf8')); } catch { /* first print */ }
+      const out = {};
+      for (const [key, n] of Object.entries(want)) {
+        if (!byKey[key]) continue;
+        out[key] = [];
+        for (let i = 0; i < Math.min(200, Math.max(0, n | 0)); i++) { out[key].push((next[key] || 0) % SERIAL.count); next[key] = (next[key] || 0) + 1; }
+      }
+      fs.writeFileSync(SERIALS, JSON.stringify(next));
+      return json(res, 200, out);
     }
     if (p === '/api/scan' && req.method === 'POST') {
       const body = JSON.parse(await readBody(req));
@@ -104,9 +120,16 @@ async function handle(req, res) {
       const raw = dataUrlToBuffer(body.raw);
       if (raw) fs.writeFileSync(path.join(SCANS, `${id}-page.png`), raw);
       const entry = { id, template: body.template, image: `/scans/${id}.png`, name: name ? `/scans/${id}-name.png` : null, page: raw ? `/scans/${id}-page.png` : null, at: Date.now(), demo: !!body.demo };
+      // Same printed sheet scanned again? Then this is a new version of that drawing.
+      if (Number.isInteger(body.serial) && body.serial >= 0 && body.serial < SERIAL.count) {
+        entry.sheet = `${body.template}:${body.serial}`;
+        const prev = scans.filter((x) => x.sheet === entry.sheet).pop();
+        entry.version = prev ? (prev.version || 1) + 1 : 1;
+        if (prev) entry.prev = prev.id;
+      }
       scans.push(entry); saveIndex();
       broadcast('scan', entry);
-      console.log(`✨ new ${entry.template} scanned (${scans.length} total)`);
+      console.log(entry.version > 1 ? `✨ ${entry.template} re-scanned: version ${entry.version}` : `✨ new ${entry.template} scanned (${scans.length} total)`);
       return json(res, 200, entry);
     }
     if (p === '/api/hide' && req.method === 'POST') {
@@ -114,7 +137,7 @@ async function handle(req, res) {
       const s = scans.find((x) => x.id === id);
       if (!s) return json(res, 404, { error: 'unknown id' });
       s.hidden = !!hidden; saveIndex();
-      broadcast(s.hidden ? 'hide' : 'scan', s);
+      broadcast(s.hidden ? 'hide' : 'show', s);
       return json(res, 200, s);
     }
     if (p === '/api/delete' && req.method === 'POST') { // permanent: removes the entry and its image files

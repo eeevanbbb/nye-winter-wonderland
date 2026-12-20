@@ -70,19 +70,24 @@ npm start
 
 ### 1. Choose a scene and print its templates
 
-Open the control panel at `http://localhost:8080/` and click a scene (more on scenes below). Then print that
-scene's templates:
+Open the control panel at `http://localhost:8080/` and click a scene (more on scenes below). Then **print from
+`http://localhost:8080/print`** (with the server running). Choose the scene and how many copies of each.
+
+Every page printed from there carries a small fifth code at the bottom with a unique, invisible sheet number. If
+a guest adds to their drawing and scans the same page again, it's recognised as a new version of the same drawing
+(see "Re-scans" below). There's no number printed for anyone to see; it just works.
+
+The ready-made PDFs below have **no** sheet codes (every printout of a PDF would be identical), so re-scans of
+those pages count as new drawings. Use them only if you can't print from the print page:
 
 | Scene | Creatures | Ready-to-print PDF |
 |---|---|---|
 | Winter Wonderland | all nine | [`templates-winter.pdf`](templates-winter.pdf) |
 | Night Sky | Snowy Owl, Snow Goose, Snowflake | [`templates-sky.pdf`](templates-sky.pdf) |
 
-Or open `http://localhost:8080/print`, which lets you choose a scene and print several copies of each.
-
 - Print at **100% / "Actual size"** on US Letter.
-- **Don't trim the black corner squares.** That's how the scanner recognises which creature it is and
-  straightens the page.
+- **Don't trim the black squares.** The corner ones tell the scanner which creature it is and straighten the
+  page; the one at the bottom centre identifies the individual sheet.
 
 ![Winter Wonderland templates](docs/templates.jpg)
 ![Night Sky templates](docs/templates-sky.jpg)
@@ -163,6 +168,20 @@ someone draws something rude; **Show** brings it back. **Delete** removes a draw
 projector and from `scans/`, after a confirmation (it can't be undone). Every scan is also saved to `scans/` as a keepsake: the cut-out creature, the name,
 and a flattened copy of the whole page.
 
+### Re-scans: drawings that get updated
+
+Kids often come back to add more. Because every printed sheet has its own hidden code, scanning the same page
+again is recognised automatically. Choose what happens in the control panel under **When a drawing is scanned
+again**:
+
+- **Upgrade it** (default): the creature already on screen bursts into sparkles that stream into the arrival
+  portal, and the new version appears with "This Winter Deer just got an upgrade!", then takes the old one's
+  place. Only the latest version of each sheet is shown. The scan station greets them with "Welcome back!".
+- **Keep every version**: each scan is its own creature, so earlier versions stay alongside the new one.
+
+The gallery groups all versions of a sheet together. Hiding or deleting the latest version brings back the one
+before it (in "Upgrade it" mode).
+
 ### Display URL options
 
 | Option | Example | Does |
@@ -204,7 +223,9 @@ sheets (tilted, unevenly lit) and runs them through the pipeline.
 
 **Templates.** Each sheet has four [ArUco](https://www.uco.es/investiga/grupos/ava/portfolio/aruco/) markers.
 Their IDs encode which creature it is and which corner each one sits in. Because the software knows every
-template's exact outline, it never has to guess what was drawn.
+template's exact outline, it never has to guess what was drawn. A fifth marker (IDs 100 to 999) is the sheet's
+serial number, handed out per creature by the server (`/api/serials`) when the print page renders. Numbers fetched
+but never printed are reused, so reloading the print page doesn't use them up.
 
 **Scanning** (`public/js/pipeline.js`, runs in the scan station's browser):
 

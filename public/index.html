@@ -50,6 +50,13 @@
   <div class="scenes" id="scenes"></div>
   <div id="sceneStatus"></div>
 
+  <h2>When a drawing is scanned again</h2>
+  <p class="sub" style="margin:0 0 12px">Every printed sheet has its own hidden code, so if someone adds to their drawing and scans the same page again, it's recognised as a new version.</p>
+  <div class="scenes" id="revisions">
+    <div class="scene" data-rev="latest"><span class="live">● on</span><h3>Upgrade it</h3><p>The creature on screen bursts into sparkles and comes back as the new version. Only the latest version of each sheet is shown.</p></div>
+    <div class="scene" data-rev="all"><span class="live">● on</span><h3>Keep every version</h3><p>Each scan is its own creature, so earlier versions stay on screen alongside the new one.</p></div>
+  </div>
+
   <h2>Remote controls for the projector</h2>
   <div class="row">
     <button data-cmd='{"cmd":"demo"}'>Add a demo creature</button>
@@ -96,8 +103,16 @@
     current = s.scene; drawScenes();
     document.getElementById('sceneStatus').textContent = `Switched to ${SCENES[current].label}.` + (s.displays ? '' : ' (No display is open right now.)');
   };
-  fetch('/api/settings').then((r) => r.json()).then((s) => { current = s.scene; drawScenes(); });
-  new EventSource('/events').addEventListener('settings', (e) => { current = JSON.parse(e.data).scene; drawScenes(); });
+  const revBox = document.getElementById('revisions');
+  const drawRev = (mode) => revBox.querySelectorAll('[data-rev]').forEach((el) => el.classList.toggle('on', el.dataset.rev === (mode || 'latest')));
+  revBox.onclick = async (e) => {
+    const el = e.target.closest('[data-rev]');
+    if (!el) return;
+    const s = await (await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ revisions: el.dataset.rev }) })).json();
+    drawRev(s.revisions);
+  };
+  fetch('/api/settings').then((r) => r.json()).then((s) => { current = s.scene; drawScenes(); drawRev(s.revisions); });
+  new EventSource('/events').addEventListener('settings', (e) => { const s = JSON.parse(e.data); current = s.scene; drawScenes(); drawRev(s.revisions); });
 
   fetch('/api/info').then((r) => r.json()).then(({ ips, httpsPort }) => {
     if (!ips.length) return;

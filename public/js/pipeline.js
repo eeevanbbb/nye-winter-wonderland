@@ -1,6 +1,6 @@
 // Scan pipeline: find the corner markers, flatten the page, fix the lighting, cut out the drawing.
 // Runs in the browser on the scan station. Needs the classic js-aruco2 scripts loaded (global AR).
-import { TEMPLATES, BOX, NAME_BOX, MARKER, MARKER_DICT, MARKER_BASE, OUT, drawMask } from './templates.js';
+import { TEMPLATES, BOX, NAME_BOX, MARKER, MARKER_DICT, MARKER_BASE, SERIAL, OUT, drawMask } from './templates.js';
 
 let detector;
 export function getDetector() {
@@ -23,7 +23,9 @@ export function detectSheet(canvas, maxWidth = 1280) {
   const markers = getDetector().detect(ctx.getImageData(0, 0, src.width, src.height));
   const BY_ID = Object.fromEntries(TEMPLATES.map((tp) => [tp.id, tp]));
   const groups = new Map();
+  let serial = null;
   for (const m of markers) {
+    if (m.id >= SERIAL.base && m.id < SERIAL.base + SERIAL.count) { serial = m.id - SERIAL.base; continue; }
     const i = m.id - MARKER_BASE;
     const t = Math.floor(i / 4), k = i % 4;
     if (i < 0 || !BY_ID[t]) continue; // t is the template's permanent id (ids never get reused)
@@ -35,7 +37,7 @@ export function detectSheet(canvas, maxWidth = 1280) {
   }
   let best = null;
   for (const [t, g] of groups) if (g.size >= 3 && (!best || g.size > best.points.length)) best = { template: BY_ID[t], points: [...g.values()] };
-  return best ? { ...best, all: markers.length } : { template: null, points: [], all: markers.length };
+  return best ? { ...best, serial, all: markers.length } : { template: null, points: [], serial: null, all: markers.length };
 }
 
 // ------------------------------------------------------------------ geometry
@@ -208,7 +210,7 @@ export function processScan(source, sheet) {
   const page = document.createElement('canvas'); page.width = 425; page.height = 550;
   page.getContext('2d').putImageData(pageImg, 0, 0);
 
-  return { template: tpl, image: out, name, page };
+  return { template: tpl, image: out, name, page, serial: sheet.serial ?? null };
 }
 
 const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
@@ -232,6 +234,7 @@ export async function uploadScan(result, extra = {}) {
     image: result.image.toDataURL('image/png'),
     name: result.name ? result.name.toDataURL('image/png') : null,
     raw: result.page ? result.page.toDataURL('image/png') : null,
+    serial: result.serial ?? null,
     ...extra,
   };
   const res = await fetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

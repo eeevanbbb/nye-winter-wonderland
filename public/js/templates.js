@@ -14,7 +14,11 @@ export const MARKER_BASE = 40;
 export const OUTLINE = 5; // printed outline width
 export const OUT = { size: 768, nameW: 640, nameH: 118 }; // scan output pixels
 
-export const markerIds = (t) => [0, 1, 2, 3].map((k) => MARKER_BASE + t * 4 + k);
+export const markerIds = (t) => [0, 1, 2, 3].map((k) => MARKER_BASE + t * 4 + k); // template ids must stay below 15
+
+// A fifth, unlabelled code at the bottom centre gives every printed sheet its own number (per template), so a
+// sheet scanned again is recognised as a new version of the same drawing. Marker ids SERIAL.base.. are serials.
+export const SERIAL = { base: 100, count: 900, center: [425, 1042], size: 78 };
 
 const circ = (cx, cy, r) => `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
 

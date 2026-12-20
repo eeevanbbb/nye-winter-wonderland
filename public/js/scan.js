@@ -125,9 +125,10 @@ async function capture(sheet) {
     // Re-detect on this exact frame for the most accurate corners.
     const fresh = detectSheet(frame, 1920);
     const use = fresh.template && fresh.template.key === sheet.template.key && fresh.points.length >= sheet.points.length ? fresh : sheet;
+    if (use.serial === null || use.serial === undefined) use.serial = fresh.serial ?? sheet.serial ?? null;
     const result = processScan(frame, use);
-    await uploadScan(result);
-    showResult(result);
+    const entry = await uploadScan(result);
+    showResult(result, entry);
     lastKey = result.template.key;
   } catch (e) {
     console.error(e);
@@ -136,10 +137,12 @@ async function capture(sheet) {
   }
 }
 
-function showResult(result) {
+function showResult(result, entry = {}) {
   const box = $('resultImg'); box.innerHTML = '';
   box.append(result.image);
-  $('resultText').textContent = `Your ${result.template.label.toLowerCase()} is on its way`;
+  $('resultText').textContent = entry.version > 1
+    ? `Welcome back! Your ${result.template.label.toLowerCase()} is getting an upgrade`
+    : `Your ${result.template.label.toLowerCase()} is on its way`;
   $('result').classList.add('on');
   say('✨');
   state = 'result';
@@ -161,8 +164,8 @@ $('file').onchange = async (e) => {
   state = 'busy';
   try {
     const result = processScan(c, sheet);
-    await uploadScan(result);
-    showResult(result);
+    const entry = await uploadScan(result);
+    showResult(result, entry);
     lastKey = null;
   } catch (err) { console.error(err); say('Upload failed', String(err.message || err)); state = 'search'; }
 };

@@ -28,12 +28,13 @@ import { renderSheet, fakePhoto } from '/js/demo.js';
 let pass = 0;
 for (const tpl of TEMPLATES) {
   const row = document.createElement('div'); row.className = 'row';
-  const photo = fakePhoto(renderSheet(tpl, { scale: 2 }));
+  const serial = Math.floor(Math.random() * 900);
+  const photo = fakePhoto(renderSheet(tpl, { scale: 2, serial }));
   const t0 = performance.now();
   const sheet = detectSheet(photo);
   const t1 = performance.now();
   const status = document.createElement('div');
-  if (sheet.template?.key === tpl.key) {
+  if (sheet.template?.key === tpl.key && sheet.serial === serial) {
     pass++;
     const ctx = photo.getContext('2d');
     ctx.fillStyle = '#00ff88';
@@ -43,10 +44,10 @@ for (const tpl of TEMPLATES) {
     r.image.className = 'chk';
     row.append(photo, r.image);
     if (r.name) { r.name.className = 'chk'; r.name.style.height = '60px'; row.append(r.name); }
-    status.innerHTML = `<span class="ok">✓ ${tpl.label}</span><br>${sheet.points.length} markers<br>detect ${(t1 - t0) | 0} ms<br>process ${(t2 - t1) | 0} ms`;
+    status.innerHTML = `<span class="ok">✓ ${tpl.label}</span><br>${sheet.points.length} markers, sheet #${sheet.serial}<br>detect ${(t1 - t0) | 0} ms<br>process ${(t2 - t1) | 0} ms`;
   } else {
     row.append(photo);
-    status.innerHTML = `<span class="bad">✗ ${tpl.label}: found ${sheet.points.length} of its markers (${sheet.all} total)</span>`;
+    status.innerHTML = `<span class="bad">✗ ${tpl.label}: found ${sheet.points.length} of its markers (${sheet.all} total), serial ${sheet.serial} (want ${serial})</span>`;
   }
   row.prepend(status);
   document.getElementById('rows').append(row);

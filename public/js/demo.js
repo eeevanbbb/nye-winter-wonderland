@@ -1,18 +1,18 @@
 // Fake "coloured-in" sheets for testing the pipeline and populating the scene during a dry run.
-import { PAGE, BOX, NAME_BOX, MARKER, MARKER_DICT, markerIds, drawArtwork } from './templates.js';
+import { PAGE, BOX, NAME_BOX, MARKER, MARKER_DICT, SERIAL, markerIds, drawArtwork } from './templates.js';
 import { homography } from './pipeline.js';
 
 const PALETTE = ['#ff4d6d', '#ff9f1c', '#ffd60a', '#70e000', '#2ec4b6', '#3a86ff', '#8338ec', '#ff5dc8', '#00bbf9', '#f15bb5', '#fee440', '#9b5de5', '#06d6a0', '#ef476f'];
 const NAMES = ['Maya', 'Jonah', 'Priya', 'Leo', 'Sophia', 'Theo', 'Ava', 'Sam', 'Noor', 'Eli', 'Rosa', 'Kenji', 'Zoe', 'Felix'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-function drawMarker(ctx, dict, id, cx, cy) {
+function drawMarker(ctx, dict, id, cx, cy, size = MARKER.size) {
   const code = dict.codeList[id];
   const bits = dict.markSize - 2;
   const n = bits + 4; // generateSVG layout: 1 white, 1 black border, bits, 1 black, 1 white
-  const cell = MARKER.size / n;
-  const x0 = cx - MARKER.size / 2, y0 = cy - MARKER.size / 2;
-  ctx.fillStyle = '#fff'; ctx.fillRect(x0, y0, MARKER.size, MARKER.size);
+  const cell = size / n;
+  const x0 = cx - size / 2, y0 = cy - size / 2;
+  ctx.fillStyle = '#fff'; ctx.fillRect(x0, y0, size, size);
   ctx.fillStyle = '#000'; ctx.fillRect(x0 + cell, y0 + cell, cell * (bits + 2), cell * (bits + 2));
   ctx.fillStyle = '#fff';
   for (let y = 0; y < bits; y++) for (let x = 0; x < bits; x++) {
@@ -47,7 +47,7 @@ function crayon(ctx, tpl, i, color) {
 }
 
 // Render a full coloured sheet (with markers) at `scale` pixels per page unit.
-export function renderSheet(tpl, { scale = 2, name = pick(NAMES), dict = new AR.Dictionary(MARKER_DICT) } = {}) {
+export function renderSheet(tpl, { scale = 2, name = pick(NAMES), dict = new AR.Dictionary(MARKER_DICT), serial = null } = {}) {
   const c = document.createElement('canvas');
   c.width = PAGE.w * scale; c.height = PAGE.h * scale;
   const ctx = c.getContext('2d');
@@ -55,6 +55,7 @@ export function renderSheet(tpl, { scale = 2, name = pick(NAMES), dict = new AR.
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PAGE.w, PAGE.h);
   const ids = markerIds(tpl.id);
   MARKER.centers.forEach(([x, y], k) => drawMarker(ctx, dict, ids[k], x, y));
+  if (serial !== null) drawMarker(ctx, dict, SERIAL.base + serial, SERIAL.center[0], SERIAL.center[1], SERIAL.size);
   ctx.fillStyle = '#14213d'; ctx.font = '700 40px Avenir Next, Helvetica, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(tpl.title, 425, 78);
 

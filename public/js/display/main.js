@@ -110,7 +110,26 @@ function startArrival(c) {
   c.x = cx; c.y = feetY; c.size = big; c.sizeMul = 0.001; c.opacity = 1; c.opacityTarget = 1; c.haloAmt = 0.22; c.glow = 0.35;
   const bounds = contentBounds(c.tpl);
   const topY = cyCenter + ((350 - bounds.top) / 700) * big, bottomY = cyCenter - ((bounds.bottom - 350) / 700) * big;
-  const title = labelMesh(textTexture(`A new ${c.tpl.label} has arrived`, { size: 56, weight: 500 }), 46);
+  // A re-scanned sheet: the old version streams into the portal as sparkles and the new one takes its place.
+  let dest = randomSpot(c.key, W);
+  const old = c.upgradeOf && !c.upgradeOf.dead ? c.upgradeOf : null;
+  if (old) {
+    const qi = arrivals.queue.indexOf(old);
+    if (qi >= 0) arrivals.queue.splice(qi, 1);
+    const visible = qi < 0 && old.opacity > 0.3 && !['away', 'gone', 'launch', 'leave', 'recede'].includes(old.state);
+    if (visible) {
+      dest = { x: old.x, y: old.y };
+      for (let k = 0; k < 220; k++) {
+        const px = old.x + rand(-0.35, 0.35) * old.size, py = old.y + rand(0, 0.85) * old.size, life = rand(0.75, 1.05);
+        const col = old.colors[Math.floor(Math.random() * old.colors.length)];
+        world.particles.spawn(px, py, (cx - px) / life, (cyCenter - py) / life, col[0], col[1], col[2], { life, size: rand(5, 10), drag: 0, grav: 0, twinkle: 1 });
+      }
+      world.particles.burst(old.x, old.y + old.size * 0.4, [[1, 1, 1]], 40, { speed: 120, life: 0.6, size: 10 });
+    }
+    old.dispose();
+  }
+  const upgraded = latestOnly() && (c.entry.version || 1) > 1;
+  const title = labelMesh(textTexture(upgraded ? `This ${c.tpl.label} just got an upgrade!` : `A new ${c.tpl.label} has arrived`, { size: 56, weight: 500 }), 46);
   title.position.set(cx, topY + 34, 0);
   let name = null;
   if (c.nameTex) {
@@ -122,7 +141,6 @@ function startArrival(c) {
   }
   const by = labelMesh(textTexture(c.nameTex ? 'drawn by' : 'drawn by a mystery artist', { size: 40, weight: 400, color: '#b9cdf0' }), 30);
   by.position.set(cx, bottomY - (c.nameTex ? 22 : 50), 0);
-  const dest = randomSpot(c.key, W);
   const dur = arrivals.queue.length > 2 ? 5 : 8;
   arrivals.cur = { c, t: 0, dur, title, name, by, dest, from: { x: cx, y: feetY, size: big } };
   world.ring.fire(cx, cyCenter, big * 1.9, c.avg);
@@ -171,13 +189,14 @@ function enforceCap() {
   if (excess > 0) alive.sort((a, b) => a.entry.at - b.entry.at).slice(0, excess).forEach((c) => c.leave());
 }
 
-async function addEntry(entry, { arrive = true, image, name } = {}) {
+async function addEntry(entry, { arrive = true, image, name, upgradeOf = null } = {}) {
   if (entry.hidden || known.has(entry.id) || !byKey[entry.template] || !inScene(entry.template)) return;
   known.add(entry.id);
   try {
     const img = image || (await loadCanvas(entry.image));
     const nm = name !== undefined ? name : entry.name ? await loadCanvas(entry.name) : null;
     const c = new Creature(world, entry, assetsFromCanvas(img, nm));
+    c.upgradeOf = upgradeOf;
     world.creatures.push(c);
     if (arrive) arrivals.queue.push(c);
     else {
@@ -213,6 +232,41 @@ function restoreAll() {
   const onScreen = new Set(world.creatures.filter((c) => !c.dead && c.state !== 'leave').map((c) => c.id));
   for (const id of [...known]) if (!onScreen.has(id)) known.delete(id);
   loadExisting();
+}
+
+// Which saved scans belong on screen: visible, in this scene, not cleared, and (in "latest only" mode)
+// just the newest version of each printed sheet.
+const latestOnly = () => settings.revisions !== 'all';
+function wantedScans(all) {
+  let list = all.filter((s) => !s.hidden && inScene(s.template) && (s.at || 0) > (settings.clearedAt || 0));
+  if (latestOnly()) {
+    const newest = {};
+    for (const s of list) if (s.sheet) newest[s.sheet] = s;
+    list = list.filter((s) => !s.sheet || newest[s.sheet] === s);
+  }
+  return list.slice(-CAP);
+}
+
+// A new scan arrived. If it's the same sheet as a creature already here, it upgrades that creature.
+function onScan(entry) {
+  let old = null;
+  if (latestOnly() && entry.sheet) old = world.creatures.find((c) => !c.dead && c.entry.sheet === entry.sheet && c.state !== 'leave');
+  addEntry(entry, { arrive: true, upgradeOf: old });
+}
+
+// Bring the screen in line with the saved scans after a hide / show / delete in the gallery.
+async function resync() {
+  try {
+    const want = wantedScans(await (await fetch('/api/scans')).json());
+    const ids = new Set(want.map((s) => s.id));
+    for (const c of world.creatures) {
+      if (c.dead || c.entry.demo || ids.has(c.id) || arrivals.queue.includes(c) || ['arrive', 'leave'].includes(c.state)) continue;
+      c.leave({ fade: true });
+    }
+    const here = new Set(world.creatures.filter((c) => !c.dead && c.state !== 'leave').map((c) => c.id));
+    for (const id of [...known]) if (!here.has(id) && !String(id).startsWith('demo-')) known.delete(id);
+    want.forEach((s, i) => setTimeout(() => addEntry(s, { arrive: false }), i * 120));
+  } catch (e) { console.warn('resync failed', e); }
 }
 
 function removeEntry(id) { for (const c of world.creatures) if (c.id === id) c.leave(); }
@@ -328,10 +382,14 @@ function connect() {
   const dot = $('conn');
   es.onopen = () => dot.classList.add('ok');
   es.onerror = () => dot.classList.remove('ok');
-  es.addEventListener('scan', (e) => addEntry(JSON.parse(e.data), { arrive: true }));
-  es.addEventListener('hide', (e) => removeEntry(JSON.parse(e.data).id));
+  es.addEventListener('scan', (e) => onScan(JSON.parse(e.data)));
+  es.addEventListener('hide', (e) => { removeEntry(JSON.parse(e.data).id); resync(); });
+  es.addEventListener('show', () => resync());
   es.addEventListener('command', (e) => runCommand(JSON.parse(e.data)));
-  es.addEventListener('settings', (e) => { const s = JSON.parse(e.data); if (!pinned && s.scene !== SCENE_NAME) location.reload(); });
+  es.addEventListener('settings', (e) => {
+    const s = JSON.parse(e.data);
+    if ((!pinned && s.scene !== SCENE_NAME) || (s.revisions || 'latest') !== (settings.revisions || 'latest')) location.reload();
+  });
 }
 
 function runCommand(cmd) {
@@ -345,7 +403,7 @@ function runCommand(cmd) {
 async function loadExisting() {
   try {
     const all = await (await fetch('/api/scans')).json();
-    const visible = all.filter((s) => !s.hidden && inScene(s.template) && (s.at || 0) > (settings.clearedAt || 0)).slice(-CAP);
+    const visible = wantedScans(all);
     visible.forEach((s, i) => setTimeout(() => addEntry(s, { arrive: false }), i * 120));
   } catch (e) { console.warn('no existing scans', e); }
 }

@@ -20,6 +20,10 @@
   button { font: inherit; font-size: 12px; color: #e9f2ff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
   a { color: #9fd8ff; }
   .btns { display: flex; gap: 6px; }
+  .group { grid-column: 1 / -1; background: rgba(159,216,255,.05); border: 1px solid rgba(159,216,255,.18); border-radius: 18px; padding: 12px 14px 14px; }
+  .group h3 { margin: 0 0 10px; font-weight: 500; font-size: 15px; color: #9fd8ff; }
+  .group .versions { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #9fd8ff; }
   button.del { color: #ffb4b4; border-color: rgba(255,120,120,.35); }
   button.del:hover { background: rgba(255,90,90,.18); }
   dialog { background: #111a3d; color: #e9f2ff; border: 1px solid rgba(255,120,120,.4); border-radius: 18px; padding: 24px 26px; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
@@ -55,19 +59,27 @@
   async function render() {
     const scans = (await (await fetch('/api/scans')).json()).filter((s) => document.getElementById('showDemo').checked || !s.demo).reverse();
     byId = Object.fromEntries(scans.map((s) => [s.id, s]));
-    document.getElementById('count').textContent = `${scans.length} drawings`;
-    document.getElementById('grid').innerHTML = scans.map((s) => `
+    // versions of the same printed sheet are grouped together (newest first)
+    const groups = [], bySheet = {};
+    for (const s of scans) {
+      if (s.sheet && bySheet[s.sheet]) bySheet[s.sheet].push(s);
+      else { const g = [s]; groups.push(g); if (s.sheet) bySheet[s.sheet] = g; }
+    }
+    document.getElementById('count').textContent = `${groups.length} drawings` + (groups.length !== scans.length ? `, ${scans.length} scans` : '');
+    const card = (s, i, n) => `
       <div class="item ${s.hidden ? 'hidden' : ''}">
         <img class="art" src="${s.image}" loading="lazy" alt="">
         ${s.name ? `<img class="name" src="${s.name}" alt="">` : ''}
         <div class="meta">
-          <span>${label[s.template] || s.template} · ${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${s.page ? ` · <a href="${s.page}" target="_blank">page</a>` : ''}</span>
+          <span>${n > 1 ? `<span class="tag">${i === 0 ? 'latest' : `version ${s.version || n - i}`}</span><br>` : ''}${label[s.template] || s.template} · ${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${s.page ? ` · <a href="${s.page}" target="_blank">page</a>` : ''}</span>
           <span class="btns">
             <button data-id="${s.id}" data-hidden="${!!s.hidden}">${s.hidden ? 'Show' : 'Hide'}</button>
             <button class="del" data-delete="${s.id}" title="Delete permanently">Delete</button>
           </span>
         </div>
-      </div>`).join('');
+      </div>`;
+    document.getElementById('grid').innerHTML = groups.map((g) => g.length === 1 ? card(g[0], 0, 1)
+      : `<div class="group"><h3>${label[g[0].template] || g[0].template}: ${g.length} versions of the same sheet</h3><div class="versions">${g.map((s, i) => card(s, i, g.length)).join('')}</div></div>`).join('');
   }
   const dlg = document.getElementById('confirm');
   function confirmDelete(s) {
@@ -90,7 +102,8 @@
     render();
   };
   document.getElementById('showDemo').onchange = render;
-  new EventSource('/events').addEventListener('scan', render);
+  const es = new EventSource('/events');
+  for (const ev of ['scan', 'hide', 'show']) es.addEventListener(ev, render);
   render();
 </script>
 </body>
