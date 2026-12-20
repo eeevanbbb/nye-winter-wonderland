@@ -4,8 +4,9 @@ A teamLab-style party installation. Guests colour in a printed creature, hold it
 come alive in a projected winter night. There are two scenes, and you can switch between them or run both at once:
 
 - **Winter Wonderland** (for a wall): owls soar and perch in the pines, deer wander and graze, party penguins
-  waddle and hop, ice skaters glide and spin across a frozen pond, and snow geese and snowflakes
-  drift through the sky above. All six creatures live here.
+  waddle and hop, ice skaters glide and spin across a frozen pond, snow geese and snowflakes drift
+  through the sky, a polar bear sleds downhill (and wipes out), an otter ice-fishes, and every so often,
+  if you're lucky, Bigfoot stomps through. All nine creatures live here.
 - **Night Sky** (for the ceiling): you're lying on your back in a snowy forest looking straight up. Owls, snow
   geese flying in V formation and spinning snowflakes drift in every direction under an
   aurora, with no "up", so it reads from anywhere in the room.
@@ -74,7 +75,7 @@ scene's templates:
 
 | Scene | Creatures | Ready-to-print PDF |
 |---|---|---|
-| Winter Wonderland | all six | [`templates-winter.pdf`](templates-winter.pdf) |
+| Winter Wonderland | all nine | [`templates-winter.pdf`](templates-winter.pdf) |
 | Night Sky | Snowy Owl, Snow Goose, Snowflake | [`templates-sky.pdf`](templates-sky.pdf) |
 
 Or open `http://localhost:8080/print`, which lets you choose a scene and print several copies of each.
@@ -98,7 +99,7 @@ On the projector laptop, open **`http://localhost:8080/display`** and press **F*
   that scene within a second, and the choice is remembered across restarts.
 - **Two projectors at once** (for example the wall *and* the ceiling): open each scene's **Pinned display** link
   (`/display?scene=winter` and `/display?scene=sky`) on its own projector. A pinned display ignores the switcher.
-- **Each scene only shows its own creatures.** Winter Wonderland shows all six; Night Sky shows only the
+- **Each scene only shows its own creatures.** Winter Wonderland shows all nine; Night Sky shows only the
   flyers (owl, goose, snowflake), so a scanned deer appears on the wall but not the ceiling. A scan made for a scene that isn't showing is still
   saved, and appears when that scene is shown.
 - On the ceiling, point the projector straight up and let the image fill as much of the ceiling as you can.
@@ -169,6 +170,7 @@ and a flattened copy of the whole page.
 | `scene` | `/display?scene=sky` | Pin this screen to a scene (`winter` or `sky`) |
 | `demo` | `/display?demo=12` | Start with 12 demo creatures (good for testing the projector) |
 | `cap` | `/display?cap=60` | Maximum creatures on the wall at once (default 40; the oldest leave first) |
+| `crowd` | `/display?crowd=12` | Above this many on screen, some wander off for a while and come back (default 18 on the wall, 15 on the ceiling) |
 | `midnight` | `/display?midnight=2026-12-31T23:59:00` | Override when midnight is |
 
 ## Tips
@@ -222,7 +224,19 @@ subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke s
 - **Penguin:** side-to-side waddle, alternating feet, flapping flippers, hops
 - **Ice skater:** glides on the pond, lifts the free leg, arms sway, scarf flutters, spins, leaves a sparkle trail
 - **Snow goose:** flapping wings, gliding, and V formations (each goose follows another, behind and to one side)
+- **Sledding polar bear:** zooms downhill toward you with its scarf streaming, wipes out in a tumble and a puff
+  of snow, lies there seeing stars, then trudges back up the hill with its sled and does it again
+- **Ice-fishing otter:** sits by a hole in the pond ice. Something nibbles, it yanks the rod, and out comes a
+  fish (it hops for joy and gobbles it) or a boot (it shakes its head and tosses it over its shoulder). Now and
+  then it bounds off to a new fishing spot
+- **Bigfoot:** rarely seen. After his arrival he stomps off, and only reappears every couple of minutes,
+  crossing the meadow from one side to the other. On the way he might stop to wave at everyone, or flop over
+  and make a snow angel. At midnight he comes out no matter what, puts on a party hat and dances
 - **Snowflake:** slowly spins and drifts, gently "breathing"
+
+When there are lots of drawings, some wander off-screen for a while and come back later (snowflakes shrink
+away into the distance instead), so the scene never gets too crowded. Owls keep their distance from each
+other; only geese fly together.
 
 On the ceiling, creatures are drawn at different depths (nearer ones are bigger and pass in front), and the
 midnight fireworks burst all over the sky instead of launching from the ground.
@@ -236,7 +250,7 @@ ceiling), and a bloom pass adds the glow.
 
 ```
 server.js                    Node server, no dependencies: static files, uploads, live events, HTTPS
-templates*.pdf               Ready-to-print templates (winter = all six, sky = the three flyers)
+templates*.pdf               Ready-to-print templates (winter = all nine, sky = the three flyers)
 public/
   index.html                 Control panel
   display.html               Projector page

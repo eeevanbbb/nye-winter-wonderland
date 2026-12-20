@@ -208,8 +208,96 @@ const SNOWFLAKE = {
 const GOOSE_C = shifted(GOOSE, 0, 90); // centre it in the box
 export const GOOSE_SHOULDER_Y = 340 + 90;
 
+// ---------------------------------------------------------------- Bigfoot (front view, big feet, rarely seen)
+const mirrorX = (d) => { let i = 0; return d.replace(/-?\d+(\.\d+)?/g, (n) => String(i++ % 2 ? +n : 700 - +n)); };
+// Shaggy edge: a polyline whose segments get a fur spike pushed out by `out` (sign = which side is outside).
+const shag = (pts, out) => pts.map(([x, y], k) => {
+  if (k === 0) return `L ${x} ${y}`;
+  const [px, py] = pts[k - 1];
+  return `L ${(px + x) / 2 + out} ${(py + y) / 2 + 6} L ${x} ${y}`;
+}).join(' ');
+const bigArmL = `M 266 224 ${shag([[266, 224], [226, 232], [198, 268], [184, 316], [170, 366], [156, 414], [142, 456]], -13)}
+  C 128 494 172 512 190 482 C 206 440 222 396 238 356 C 246 330 254 300 262 280 Z`;
+const bigLegL = 'M 284 486 C 282 530 280 566 282 596 C 248 600 214 610 208 632 C 206 648 230 652 256 652 L 344 652 C 350 620 348 560 350 500 Z';
+const tufts = (pts) => pts.map(([x, y]) => `M ${x - 10} ${y - 8} L ${x} ${y + 6} L ${x + 10} ${y - 8}`).join(' ');
+const bigSideR = [[432, 214], [462, 244], [476, 290], [476, 340], [466, 392], [452, 440], [436, 478], [422, 500]];
+const bigSideL = bigSideR.map(([x, y]) => [700 - x, y]).reverse();
+const BIGFOOT = {
+  id: 7, key: 'bigfoot', label: 'Bigfoot', title: 'Draw Bigfoot',
+  blurb: 'Rarely seen, never photographed. Colour him in and keep your eyes peeled.',
+  world: 300, ground: 652,
+  layers: [
+    { shape: bigArmL }, { shape: mirrorX(bigArmL) },
+    { shape: bigLegL }, { shape: mirrorX(bigLegL) },
+    { shape: `M 350 66 L 362 54 L 372 70 L 388 60 L 394 78 C 424 88 440 120 440 160 C 440 185 436 200 432 214
+      ${shag(bigSideR, 13)} C 392 518 308 518 278 500 ${shag(bigSideL, -13)}
+      C 264 200 260 185 260 160 C 260 120 276 88 306 78 L 312 60 L 328 70 L 338 54 Z` },
+  ],
+  details: [
+    'M 350 112 C 318 112 302 140 304 170 C 306 200 326 214 350 214 C 374 214 394 200 396 170 C 398 140 382 112 350 112', // face
+    'M 322 146 L 342 152 M 378 146 L 358 152', // brows
+    'M 334 192 Q 350 204 366 192', // smile
+    'M 350 262 C 300 262 282 320 284 380 C 286 440 316 478 350 478 C 384 478 414 440 416 380 C 418 320 400 262 350 262', // belly
+    tufts([[254, 300], [446, 300], [264, 430], [436, 430], [210, 330], [490, 330], [182, 420], [518, 420], [296, 488], [404, 488]]),
+    'M 224 640 L 224 652 M 242 638 L 242 652 M 476 640 L 476 652 M 458 638 L 458 652', // toes
+  ],
+  dots: [[333, 163, 8], [367, 163, 8], [350, 180, 4]],
+};
+
+// ---------------------------------------------------------------- Polar bear on a sled (side view, facing right)
+const BEAR = {
+  id: 8, key: 'bear', label: 'Sledding Polar Bear', title: 'Draw a Polar Bear on a Sled',
+  blurb: 'Colour the bear, its scarf and its sled. It will zoom downhill (and wipe out).',
+  world: 260, ground: 600,
+  layers: [
+    { shape: circ(500, 196, 20) }, // ear
+    { shape: 'M 438 244 C 404 222 362 196 312 176 L 300 200 C 344 218 388 244 420 270 Z' }, // scarf tail (flutters)
+    { shape: `M 196 546 C 160 470 168 362 228 302 C 278 254 360 240 424 262 C 440 224 470 196 510 192
+      C 550 188 584 204 600 226 C 626 234 648 248 652 266 C 652 284 632 292 606 292 C 584 300 562 314 542 320
+      C 522 344 504 384 504 424 L 562 472 C 592 482 598 522 572 546 Z` }, // body + head
+    { shape: 'M 296 470 C 360 466 452 478 524 500 C 552 508 556 542 526 546 L 296 546 C 270 530 270 480 296 470 Z' }, // hind leg
+    { tubes: [{ d: 'M 430 350 Q 486 404 556 430', w: 44 }] }, // arm, holding the rope
+    { shape: 'M 432 256 C 470 280 520 300 548 306 L 540 330 C 504 322 462 304 426 284 Z' }, // scarf
+    { shape: `M 100 546 L 590 546 C 628 546 652 522 654 494 C 656 470 680 464 690 482 C 700 506 684 566 628 584
+      C 608 590 596 592 586 592 L 112 592 C 92 592 86 560 100 546 Z` }, // sled
+  ],
+  details: [
+    'M 556 430 Q 620 450 662 480', // rope to the sled's curl
+    'M 160 556 L 160 582 M 260 556 L 260 582 M 360 556 L 360 582 M 460 556 L 460 582', // sled slats
+    'M 628 282 Q 616 290 604 284', 'M 498 196 m -8 0 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0',
+    'M 330 380 Q 340 372 350 380 M 380 420 Q 390 412 400 420',
+  ],
+  dots: [[566, 232, 8], [650, 264, 11]],
+};
+
+// ---------------------------------------------------------------- Ice-fishing otter (side view, rod over a hole)
+const OTTER = {
+  id: 9, key: 'otter', label: 'Ice-Fishing Otter', title: 'Draw an Ice-Fishing Otter',
+  blurb: 'Colour the otter, its hat and its rod. It fishes by the pond... and sometimes catches a boot.',
+  world: 190, ground: 625,
+  layers: [
+    { shape: 'M 262 604 C 196 616 130 604 100 562 C 88 540 110 528 126 544 C 152 570 204 576 254 562 Z' }, // tail
+    { tubes: [{ d: 'M 410 390 L 640 214', w: 14 }] }, // rod
+    { shape: `M 300 252 C 332 230 402 230 422 262 C 452 322 458 422 448 502 C 442 562 432 602 412 616
+      C 382 632 292 632 266 616 C 240 592 236 522 246 442 C 254 362 272 292 300 252 Z` }, // body
+    { shape: 'M 392 604 C 424 600 462 606 474 622 C 444 632 402 632 386 624 Z' }, // foot
+    { tubes: [{ d: 'M 360 310 Q 380 370 420 392', w: 36 }] }, // arm
+    { shape: `M 366 118 C 412 118 440 146 442 180 C 472 184 490 204 484 226 C 478 248 446 254 422 248
+      C 406 266 372 272 342 262 C 302 250 290 214 294 184 C 298 144 324 118 366 118 Z` }, // head
+    { shape: 'M 296 168 C 296 116 336 98 368 98 C 410 98 440 124 440 168 C 404 152 336 152 296 168 Z' }, // hat
+    { shape: circ(370, 92, 20) }, // pompom
+  ],
+  details: [
+    'M 344 304 C 306 336 296 452 304 560 C 334 592 384 592 410 560 C 420 452 404 336 364 304', // belly
+    'M 452 228 L 500 222 M 452 236 L 498 240',
+    'M 446 242 Q 456 248 466 242',
+    'M 304 156 L 304 140 M 336 150 L 336 128 M 368 148 L 368 124 M 400 150 L 400 128 M 430 158 L 430 142', // hat ribs
+  ],
+  dots: [[412, 180, 8], [484, 214, 9]],
+};
+
 // Template ids are permanent (they decide the printed corner codes): never reuse one. id 5 was the retired wish lantern.
-export const TEMPLATES = [OWL, DEER, PENGUIN, SKATER, GOOSE_C, SNOWFLAKE];
+export const TEMPLATES = [OWL, DEER, PENGUIN, SKATER, GOOSE_C, SNOWFLAKE, BIGFOOT, BEAR, OTTER];
 export const byKey = Object.fromEntries(TEMPLATES.map((t) => [t.key, t]));
 
 // ---------------------------------------------------------------- Rendering helpers (canvas)

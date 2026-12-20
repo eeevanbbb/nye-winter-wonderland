@@ -103,7 +103,7 @@ const flash = $('flash');
 
 function startArrival(c) {
   const W = world.W;
-  const big = { owl: 600, deer: 560, goose: 620, snowflake: 560 }[c.key] || 520;
+  const big = { owl: 600, deer: 560, goose: 620, snowflake: 560, bigfoot: 640, bear: 580, otter: 560 }[c.key] || 520;
   const cx = W / 2, cyCenter = 575;
   const feetY = cyCenter - ((c.tpl.ground - 350) / 700) * big;
   c.setState('arrive');
@@ -180,7 +180,10 @@ async function addEntry(entry, { arrive = true, image, name } = {}) {
     const c = new Creature(world, entry, assetsFromCanvas(img, nm));
     world.creatures.push(c);
     if (arrive) arrivals.queue.push(c);
-    else { c.startLife(); c.opacity = 0; }
+    else {
+      c.startLife(); c.opacity = 0;
+      if (c.key === 'bigfoot') { c.goAway(); c.timer = rand(20, 120); } // Bigfoot is rarely seen
+    }
     if (!arrive) enforceCap();
   } catch (e) {
     console.error('could not load scan', entry, e);
@@ -229,9 +232,10 @@ const midnight = (() => {
     show = { t: 0, nextRocket: 0, launches: [], respawned: false };
     el.year.textContent = YEAR;
     el.hny.classList.add('on');
-    const list = world.creatures.filter((c) => !c.dead && !['arrive', 'leave', 'away', 'recede'].includes(c.state)).sort(() => Math.random() - 0.5);
+    const list = world.creatures.filter((c) => !c.dead && c.key !== 'bigfoot' && !['arrive', 'leave', 'away', 'recede'].includes(c.state)).sort(() => Math.random() - 0.5);
     const gap = Math.min(0.8, 24 / Math.max(1, list.length));
     list.forEach((c, i) => show.launches.push({ c, at: 1.2 + i * gap }));
+    world.creatures.filter((c) => c.key === 'bigfoot' && !c.dead && c.state !== 'arrive').forEach((c) => c.party()); // even Bigfoot comes out for midnight
     for (let k = 0; k < 6; k++) firework(true);
   }
 
@@ -389,4 +393,5 @@ loadExisting();
 const demoN = Number(params.get('demo') || 0);
 for (let i = 0; i < demoN; i++) setTimeout(() => addDemo(SCENE_DEF.templates[i % SCENE_DEF.templates.length], false), i * 100);
 $('hint').textContent = `${SCENE_DEF.label}${pinned ? ' (pinned)' : ''} · Press F for fullscreen · H for help`;
+world.camera = camera;
 window.__world = world; // handy for debugging in the console
