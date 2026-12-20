@@ -21,11 +21,12 @@ export function detectSheet(canvas, maxWidth = 1280) {
   }
   const ctx = src.getContext('2d', { willReadFrequently: true });
   const markers = getDetector().detect(ctx.getImageData(0, 0, src.width, src.height));
+  const BY_ID = Object.fromEntries(TEMPLATES.map((tp) => [tp.id, tp]));
   const groups = new Map();
   for (const m of markers) {
     const i = m.id - MARKER_BASE;
     const t = Math.floor(i / 4), k = i % 4;
-    if (i < 0 || t >= TEMPLATES.length) continue;
+    if (i < 0 || !BY_ID[t]) continue; // t is the template's permanent id (ids never get reused)
     const x = m.corners.reduce((a, c) => a + c.x, 0) / 4 / scale;
     const y = m.corners.reduce((a, c) => a + c.y, 0) / 4 / scale;
     const g = groups.get(t) || new Map();
@@ -33,7 +34,7 @@ export function detectSheet(canvas, maxWidth = 1280) {
     groups.set(t, g);
   }
   let best = null;
-  for (const [t, g] of groups) if (g.size >= 3 && (!best || g.size > best.points.length)) best = { template: TEMPLATES[t], points: [...g.values()] };
+  for (const [t, g] of groups) if (g.size >= 3 && (!best || g.size > best.points.length)) best = { template: BY_ID[t], points: [...g.values()] };
   return best ? { ...best, all: markers.length } : { template: null, points: [], all: markers.length };
 }
 

@@ -103,7 +103,7 @@ const flash = $('flash');
 
 function startArrival(c) {
   const W = world.W;
-  const big = { owl: 600, deer: 560, goose: 620, snowflake: 560, lantern: 500 }[c.key] || 520;
+  const big = { owl: 600, deer: 560, goose: 620, snowflake: 560 }[c.key] || 520;
   const cx = W / 2, cyCenter = 575;
   const feetY = cyCenter - ((c.tpl.ground - 350) / 700) * big;
   c.setState('arrive');
@@ -229,7 +229,7 @@ const midnight = (() => {
     show = { t: 0, nextRocket: 0, launches: [], respawned: false };
     el.year.textContent = YEAR;
     el.hny.classList.add('on');
-    const list = world.creatures.filter((c) => !c.dead && c.state !== 'arrive' && c.state !== 'leave').sort(() => Math.random() - 0.5);
+    const list = world.creatures.filter((c) => !c.dead && !['arrive', 'leave', 'away', 'recede'].includes(c.state)).sort(() => Math.random() - 0.5);
     const gap = Math.min(0.8, 24 / Math.max(1, list.length));
     list.forEach((c, i) => show.launches.push({ c, at: 1.2 + i * gap }));
     for (let k = 0; k < 6; k++) firework(true);
@@ -291,13 +291,30 @@ const midnight = (() => {
   };
 })();
 
+// ------------------------------------------------------------------ crowd: with lots of drawings, some wander off-screen for a while
+const CROWD = Number(params.get('crowd') || (SKY ? 15 : 18));
+let crowdT = 6;
+function updateCrowd(dt) {
+  if (midnight.busy()) return;
+  for (const c of world.creatures) if (c.state === 'away' && c.timer < 0) c.comeBack();
+  crowdT -= dt;
+  if (crowdT > 0) return;
+  const visible = world.creatures.filter((c) => !c.dead && !['away', 'leave', 'recede', 'gone', 'arrive', 'launch'].includes(c.state));
+  const excess = visible.length - CROWD;
+  crowdT = excess > 6 ? rand(1, 2.5) : rand(3, 7); // much too crowded: thin out faster
+  if (excess <= 0) return;
+  const pool = visible.filter((c) => c.lastBack === undefined || c.pose.t - c.lastBack > 25);
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (pick) pick.wanderOff();
+}
+
 // ------------------------------------------------------------------ spotlight: periodically show who drew what
 let spotlightT = 20;
 function updateSpotlight(dt) {
   spotlightT -= dt;
   if (spotlightT > 0) return;
   spotlightT = rand(14, 26);
-  const pool = world.creatures.filter((c) => c.nameMesh && !c.dead && !['arrive', 'leave', 'launch', 'gone'].includes(c.state));
+  const pool = world.creatures.filter((c) => c.nameMesh && !c.dead && !['arrive', 'leave', 'launch', 'gone', 'away', 'recede'].includes(c.state));
   if (pool.length) pool[Math.floor(Math.random() * pool.length)].showName(6);
 }
 
@@ -357,6 +374,7 @@ function frame() {
   midnight.update(dt);
   updateArrival(dt);
   updateSpotlight(dt);
+  updateCrowd(dt);
   for (const c of world.creatures) c.update(dt);
   world.creatures = world.creatures.filter((c) => !c.dead);
   world.fireworks.update(dt);

@@ -3,14 +3,14 @@ export const SCENES = {
   winter: {
     label: 'Winter Wonderland',
     where: 'for a wall',
-    blurb: 'A snowy meadow under the aurora, with a frozen pond. Owls fly and perch, deer graze, penguins waddle, skaters glide, and geese, wish lanterns and snowflakes drift through the sky.',
-    templates: ['owl', 'deer', 'penguin', 'skater', 'goose', 'lantern', 'snowflake'],
+    blurb: 'A snowy meadow under the aurora, with a frozen pond. Owls fly and perch, deer graze, penguins waddle, skaters glide, and geese and snowflakes drift through the sky.',
+    templates: ['owl', 'deer', 'penguin', 'skater', 'goose', 'snowflake'],
   },
   sky: {
     label: 'Night Sky',
     where: 'for the ceiling',
-    blurb: 'Lying on your back in a snowy forest, looking up: aurora overhead, falling snow. Owls, snow geese, wish lanterns and snowflakes drift in every direction.',
-    templates: ['owl', 'goose', 'lantern', 'snowflake'],
+    blurb: 'Lying on your back in a snowy forest, looking up: aurora overhead, falling snow. Owls, snow geese and snowflakes drift in every direction.',
+    templates: ['owl', 'goose', 'snowflake'],
   },
 };
 export const DEFAULT_SCENE = 'winter';

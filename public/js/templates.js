@@ -175,24 +175,6 @@ const GOOSE = {
   dots: [[622, 304, 7]],
 };
 
-// ---------------------------------------------------------------- Wish lantern (paper sky lantern)
-const LANTERN = {
-  id: 5, key: 'lantern', label: 'Wish Lantern', title: 'Draw a Wish Lantern',
-  blurb: 'Write a wish for the new year on your lantern, then decorate it.',
-  world: 180, ground: 350,
-  layers: [
-    { tubes: [{ d: 'M 244 578 L 338 636', w: 5 }, { d: 'M 456 578 L 362 636', w: 5 }] }, // wires
-    { shape: 'M 172 112 Q 350 56 528 112 C 550 250 524 420 482 560 Q 350 592 218 560 C 176 420 150 250 172 112 Z' },
-    { shape: 'M 220 556 Q 350 588 480 556 L 478 578 Q 350 610 222 578 Z' }, // rim
-    { shape: 'M 350 600 C 326 626 330 656 350 668 C 370 656 374 626 350 600 Z' }, // flame
-  ],
-  details: [
-    'M 264 96 C 250 250 256 420 286 568 M 436 96 C 450 250 444 420 414 568',
-    'M 180 172 Q 350 140 520 172',
-    'M 350 628 C 342 640 344 652 350 656 C 356 652 358 640 350 628',
-  ],
-  dots: [],
-};
 
 // ---------------------------------------------------------------- Snowflake (six thick arms)
 const flakeTubes = [];
@@ -226,7 +208,8 @@ const SNOWFLAKE = {
 const GOOSE_C = shifted(GOOSE, 0, 90); // centre it in the box
 export const GOOSE_SHOULDER_Y = 340 + 90;
 
-export const TEMPLATES = [OWL, DEER, PENGUIN, SKATER, GOOSE_C, LANTERN, SNOWFLAKE];
+// Template ids are permanent (they decide the printed corner codes): never reuse one. id 5 was the retired wish lantern.
+export const TEMPLATES = [OWL, DEER, PENGUIN, SKATER, GOOSE_C, SNOWFLAKE];
 export const byKey = Object.fromEntries(TEMPLATES.map((t) => [t.key, t]));
 
 // ---------------------------------------------------------------- Rendering helpers (canvas)
