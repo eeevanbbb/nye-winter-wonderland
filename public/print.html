@@ -88,10 +88,10 @@ function pageSVG(t, serial) {
     <text x="425" y="112" text-anchor="middle" font-size="16" fill="#4a5a78">${t.blurb}</text>
     <rect x="${BOX.x}" y="${BOX.y}" width="${BOX.size}" height="${BOX.size}" rx="18" fill="none" stroke="#c9d6e8" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/>
     <g transform="translate(${BOX.x} ${BOX.y})">${artworkSVG(t)}</g>
-    <text x="${NAME_BOX.x}" y="${NAME_BOX.y - 10}" font-size="15" fill="#7d8ca6">Your name (big letters!)</text>
+    <text x="${NAME_BOX.x}" y="${NAME_BOX.y - 10}" font-size="15" fill="#7d8ca6">Your name</text>
     <rect x="${NAME_BOX.x}" y="${NAME_BOX.y}" width="${NAME_BOX.w}" height="${NAME_BOX.h}" rx="12" fill="none" stroke="#bcc8da" stroke-width="2"/>
     ${snow}
-    <text x="425" y="988" text-anchor="middle" font-size="15" fill="#4a5a78">Use thick markers and bold colours. Hold the page by its sides so every code stays visible.</text>
+    <text x="425" y="988" text-anchor="middle" font-size="15" fill="#4a5a78">When scanning, hold the page by its sides so the corner codes stay visible.</text>
   </svg>`;
 }
 

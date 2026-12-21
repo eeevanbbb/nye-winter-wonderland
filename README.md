@@ -177,7 +177,7 @@ and a flattened copy of the whole page.
 
 ### Re-scans: drawings that get updated
 
-Kids often come back to add more. Because every printed sheet has its own hidden code, scanning the same page
+Guests often come back to add more. Because every printed sheet has its own hidden code, scanning the same page
 again is recognised automatically. Choose what happens in the control panel under **When a drawing is scanned
 again**:
 

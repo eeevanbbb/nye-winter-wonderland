@@ -30,7 +30,7 @@ const owlWingL = 'M 255 270 Q 160 262 70 290 M 248 315 Q 180 315 115 330 M 244 3
 
 const OWL = {
   id: 0, key: 'owl', label: 'Snowy Owl', title: 'Draw an Owl',
-  blurb: 'Give your owl wild colours. It will soar over the winter forest.',
+  blurb: 'Make it a look worth a second glance. It’ll glide over the forest all night.',
   world: 190, ground: 650, // on-screen size of the 700-unit box, in world units
   layers: [
     { shape: `M 350 182 Q 372 180 392 168 L 418 128 Q 438 175 440 215
@@ -54,7 +54,7 @@ const OWL = {
 // ---------------------------------------------------------------- Deer (side view, facing right)
 const DEER = {
   id: 1, key: 'deer', label: 'Winter Deer', title: 'Draw a Deer',
-  blurb: 'Decorate your deer however you like. It will wander the snowy meadow.',
+  blurb: 'Style your deer for the party. It’ll wander the meadow, judging no one.',
   world: 250, ground: 632,
   legs: [
     { x0: 430, x1: 486, phase: 0 },
@@ -95,7 +95,7 @@ const DEER = {
 // ---------------------------------------------------------------- Penguin (front view, with bow tie)
 const PENGUIN = {
   id: 2, key: 'penguin', label: 'Party Penguin', title: 'Draw a Penguin',
-  blurb: 'Dress your penguin up for New Year’s Eve. It will waddle along the snow.',
+  blurb: 'Already in a tux. Finish the look for midnight, and it’ll waddle the snow in style.',
   world: 165, ground: 656,
   layers: [
     { shape: 'M 470 262 C 540 300 580 400 592 472 C 560 474 520 424 478 384 Z' },
@@ -116,7 +116,7 @@ const PENGUIN = {
 // ---------------------------------------------------------------- Ice skater (side view, gliding right)
 const SKATER = {
   id: 3, key: 'skater', label: 'Ice Skater', title: 'Draw an Ice Skater',
-  blurb: 'Colour in the outfit, hat and scarf. They will glide across the frozen pond.',
+  blurb: 'Design their winter fit: outfit, hat and scarf. They’ll glide across the frozen pond.',
   world: 230, ground: 648,
   layers: [
     { tubes: [
@@ -160,7 +160,7 @@ const shifted = (t, dx, dy) => ({
 // ---------------------------------------------------------------- Snow goose (side view, flying right)
 const GOOSE = {
   id: 4, key: 'goose', label: 'Snow Goose', title: 'Draw a Snow Goose',
-  blurb: 'Colour your goose. It will fly across the night sky with its flock.',
+  blurb: 'Make it a goose worth following. It’ll fly the night sky with its flock.',
   world: 240, ground: 390,
   layers: [
     { shape: 'M 330 336 C 335 245 352 160 380 80 C 402 160 418 245 428 336 Z' }, // far wing
@@ -202,7 +202,7 @@ const hex = (r) => 'M ' + [0, 1, 2, 3, 4, 5].map((k) => {
 }).join(' L ') + ' Z';
 const SNOWFLAKE = {
   id: 6, key: 'snowflake', label: 'Snowflake', title: 'Draw a Snowflake',
-  blurb: 'No two are alike. Make yours one of a kind, and it will drift through the sky.',
+  blurb: 'No two are alike, so make yours count. It’ll drift through the night sky.',
   world: 170, ground: 350,
   layers: [{ tubes: flakeTubes }, { shape: hex(74) }],
   details: [hex(40)],
@@ -228,7 +228,7 @@ const bigSideR = [[432, 214], [462, 244], [476, 290], [476, 340], [466, 392], [4
 const bigSideL = bigSideR.map(([x, y]) => [700 - x, y]).reverse();
 const BIGFOOT = {
   id: 7, key: 'bigfoot', label: 'Bigfoot', title: 'Draw Bigfoot',
-  blurb: 'Rarely seen, never photographed. Colour him in and keep your eyes peeled.',
+  blurb: 'Rarely seen, never photographed. Fill him in and keep your eyes peeled.',
   world: 300, ground: 652,
   layers: [
     { shape: bigArmL }, { shape: mirrorX(bigArmL) },
@@ -251,7 +251,7 @@ const BIGFOOT = {
 // ---------------------------------------------------------------- Polar bear on a sled (side view, facing right)
 const BEAR = {
   id: 8, key: 'bear', label: 'Sledding Polar Bear', title: 'Draw a Polar Bear on a Sled',
-  blurb: 'Colour the bear, its scarf and its sled. It will zoom downhill (and wipe out).',
+  blurb: 'Bear, scarf, sled: it’s all yours. It sleds hard and wipes out harder.',
   world: 260, ground: 600,
   layers: [
     { shape: circ(500, 196, 20) }, // ear
@@ -277,7 +277,7 @@ const BEAR = {
 // ---------------------------------------------------------------- Ice-fishing otter (side view, rod over a hole)
 const OTTER = {
   id: 9, key: 'otter', label: 'Ice-Fishing Otter', title: 'Draw an Ice-Fishing Otter',
-  blurb: 'Colour the otter, its hat and its rod. It fishes by the pond... and sometimes catches a boot.',
+  blurb: 'Outfit the otter, hat and rod. It fishes all night, with mixed results.',
   world: 190, ground: 625,
   layers: [
     { shape: 'M 262 604 C 196 616 130 604 100 562 C 88 540 110 528 126 544 C 152 570 204 576 254 562 Z' }, // tail
