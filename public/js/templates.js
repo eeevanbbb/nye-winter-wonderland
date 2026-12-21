@@ -18,7 +18,7 @@ export const markerIds = (t) => [0, 1, 2, 3].map((k) => MARKER_BASE + t * 4 + k)
 
 // A fifth, unlabelled code at the bottom centre gives every printed sheet its own number (per template), so a
 // sheet scanned again is recognised as a new version of the same drawing. Marker ids SERIAL.base.. are serials.
-export const SERIAL = { base: 100, count: 900, center: [425, 1042], size: 78 };
+export const SERIAL = { base: 100, count: 900, center: [120, 914], size: 78 };
 
 const circ = (cx, cy, r) => `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
 
