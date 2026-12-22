@@ -14,7 +14,8 @@ come alive in a projected winter night. There are two scenes, and you can switch
 It's New Year's and winter themed, not Christmas.
 
 At midnight there's a countdown, every creature launches into the sky and bursts into fireworks in the
-colours its guest used, "Happy New Year" lights up, and then everyone drifts back in.
+colours its guest used (except the penguins, who put on party hats and dance), "Happy New Year" lights up,
+and then everyone drifts back in.
 
 Everything runs on your own wifi. Nothing is hosted on the internet.
 
@@ -165,7 +166,7 @@ countdown 15 seconds from now.
 
 ### Control panel: `http://localhost:8080/`
 
-Links to every page, the scan-station address, and remote buttons for adding demo creatures, testing midnight,
+Links to every page, the scan-station address, and remote buttons for adding demo creatures (pick which one, or "Surprise me"), testing midnight,
 clearing the wall and reloading the display. Handy when the display is fullscreen on the projector.
 
 ### Gallery: `http://localhost:8080/gallery`
@@ -247,9 +248,9 @@ but never printed are reused, so reloading the print page doesn't use them up.
 **Animation** (`public/js/display/`, [three.js](https://threejs.org)). Each drawing is a texture on a finely
 subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke survives:
 
-- **Owl:** wing flaps with foreshortening, gliding, wings fold when perched on the big pines, head tilts
+- **Owl:** wing flaps with foreshortening, gliding, wings fold when perched on the big pines, head tilts, and very occasionally it turns its head all the way round
 - **Deer:** four independently swinging legs, head dips to graze, tail flicks
-- **Penguin:** side-to-side waddle, alternating feet, flapping flippers, hops
+- **Penguin:** side-to-side waddle, alternating feet, flapping flippers, hops; at midnight they put on party hats and dance
 - **Ice skater:** glides on the pond, lifts the free leg, arms sway, scarf flutters, spins, leaves a sparkle trail
 - **Snow goose:** flapping wings, gliding, and V formations (each goose follows another, behind and to one side)
 - **Sledding polar bear:** zooms downhill toward you with its scarf streaming, wipes out in a tumble and a puff
@@ -259,13 +260,14 @@ subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke s
   then it bounds off to a new fishing spot
 - **Bigfoot:** rarely seen. After his arrival he stomps off, and only reappears every couple of minutes,
   crossing the meadow from one side to the other. On the way he might stop to wave at everyone, or flop over
-  and make a snow angel. At midnight he comes out no matter what, puts on a party hat and dances
+  and make a snow angel
 - **Wish lantern:** sways, its flame flickers, and it glows with a warm halo as it drifts
-- **Snowflake:** slowly spins and drifts, gently "breathing"
+- **Snowflake:** spins as it falls from the top of the sky to the meadow, settles, melts into a little puddle,
+  and a new fall begins. On the ceiling it falls towards you from far away and drifts past
 
-When there are lots of drawings, some wander off-screen for a while and come back later (snowflakes and lanterns
-shrink away into the distance instead), so the scene never gets too crowded. Owls keep their distance from each
-other; only geese fly together.
+When there are lots of drawings, some wander off-screen for a while and come back later (lanterns shrink away
+into the distance instead; snowflakes stay away a while after they melt), so the scene never gets too crowded. Owls keep their distance from each
+other; only geese fly together. Nobody walks or skates over an otter's fishing hole.
 
 On the ceiling, creatures are drawn at different depths (nearer ones are bigger and pass in front), and the
 midnight fireworks burst all over the sky instead of launching from the ground.

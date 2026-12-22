@@ -21,6 +21,9 @@
   button:hover { background: rgba(159,216,255,.22); }
   code { background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
   #status, #sceneStatus { color: #8fa3c8; font-size: 14px; margin-top: 10px; min-height: 1.5em; }
+  .picker { margin-top: 10px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(159,216,255,.15); }
+  .picker[hidden] { display: none; }
+  .picker small { color: #8fa3c8; font-size: 13px; width: 100%; }
   .scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
   .scene { padding: 18px 20px; border-radius: 16px; background: rgba(255,255,255,.05); border: 2px solid rgba(159,216,255,.15); cursor: pointer; transition: border-color .2s, background .2s; }
   .scene:hover { background: rgba(255,255,255,.09); }
@@ -59,13 +62,14 @@
 
   <h2>Remote controls for the projector</h2>
   <div class="row">
-    <button data-cmd='{"cmd":"demo"}'>Add a demo creature</button>
+    <button id="demoBtn" aria-expanded="false">Add a demo creature ▾</button>
     <button data-cmd='{"cmd":"demo","n":8,"arrive":false}'>Add 8 demo creatures quietly</button>
     <button data-cmd='{"cmd":"midnight","seconds":15}'>Test midnight (in 15 s)</button>
     <button data-cmd='{"cmd":"clear"}'>Clear the wall</button>
     <button data-cmd='{"cmd":"restore"}'>Bring back all drawings</button>
     <button data-cmd='{"cmd":"reload"}'>Reload display</button>
   </div>
+  <div class="row picker" id="demoPick" hidden></div>
   <div id="status"></div>
 
   <h2>Party checklist</h2>
@@ -120,11 +124,28 @@
     document.getElementById('scanLink').href = url;
     document.getElementById('scanUrl').innerHTML = `On the webcam laptop, open<br><code>${url}</code>`;
   });
-  document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = async () => {
-    const r = await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: b.dataset.cmd });
+  const send = async (cmd) => {
+    const r = await fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof cmd === 'string' ? cmd : JSON.stringify(cmd) });
     const { displays } = await r.json();
     document.getElementById('status').textContent = displays ? `Sent to ${displays} open screen(s).` : 'No display is open: open the projector display first.';
-  });
+  };
+  document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => send(b.dataset.cmd));
+
+  // "Add a demo creature" opens a picker: any creature in the scene that's showing, or a random one.
+  const demoBtn = document.getElementById('demoBtn'), demoPick = document.getElementById('demoPick');
+  demoBtn.onclick = () => {
+    const open = demoPick.hidden;
+    if (open) {
+      const sc = SCENES[current] || Object.values(SCENES)[0];
+      demoPick.innerHTML = `<small>Which creature? (${sc.label})</small><button data-demo="">Surprise me</button>`
+        + sc.templates.map((k) => `<button data-demo="${k}">${byKey[k].label}</button>`).join('');
+    }
+    demoPick.hidden = !open; demoBtn.setAttribute('aria-expanded', String(open));
+  };
+  demoPick.onclick = (e) => {
+    const b = e.target.closest('[data-demo]');
+    if (b) send({ cmd: 'demo', ...(b.dataset.demo ? { template: b.dataset.demo } : {}) });
+  };
 </script>
 </body>
 </html>

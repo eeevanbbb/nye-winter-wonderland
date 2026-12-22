@@ -116,7 +116,7 @@ function startArrival(c) {
   if (old) {
     const qi = arrivals.queue.indexOf(old);
     if (qi >= 0) arrivals.queue.splice(qi, 1);
-    const visible = qi < 0 && old.opacity > 0.3 && !['away', 'gone', 'launch', 'leave', 'recede'].includes(old.state);
+    const visible = qi < 0 && old.opacity > 0.3 && !['away', 'gone', 'launch', 'leave', 'recede', 'wait'].includes(old.state);
     if (visible) {
       dest = { x: old.x, y: old.y };
       for (let k = 0; k < 220; k++) {
@@ -286,10 +286,10 @@ const midnight = (() => {
     show = { t: 0, nextRocket: 0, launches: [], respawned: false };
     el.year.textContent = YEAR;
     el.hny.classList.add('on');
-    const list = world.creatures.filter((c) => !c.dead && c.key !== 'bigfoot' && !['arrive', 'leave', 'away', 'recede'].includes(c.state)).sort(() => Math.random() - 0.5);
+    const list = world.creatures.filter((c) => !c.dead && c.key !== 'penguin' && !['arrive', 'leave', 'away', 'recede', 'wait'].includes(c.state)).sort(() => Math.random() - 0.5);
     const gap = Math.min(0.8, 24 / Math.max(1, list.length));
     list.forEach((c, i) => show.launches.push({ c, at: 1.2 + i * gap }));
-    world.creatures.filter((c) => c.key === 'bigfoot' && !c.dead && c.state !== 'arrive').forEach((c) => c.party()); // even Bigfoot comes out for midnight
+    world.creatures.filter((c) => c.key === 'penguin' && !c.dead).forEach((c) => c.party()); // the penguins put on party hats and dance
     for (let k = 0; k < 6; k++) firework(true);
   }
 
@@ -357,7 +357,7 @@ function updateCrowd(dt) {
   for (const c of world.creatures) if (c.state === 'away' && c.timer < 0) c.comeBack();
   crowdT -= dt;
   if (crowdT > 0) return;
-  const visible = world.creatures.filter((c) => !c.dead && !['away', 'leave', 'recede', 'gone', 'arrive', 'launch'].includes(c.state));
+  const visible = world.creatures.filter((c) => !c.dead && !c.roaming && !['away', 'leave', 'recede', 'gone', 'arrive', 'launch', 'wait'].includes(c.state));
   const excess = visible.length - CROWD;
   crowdT = excess > 6 ? rand(1, 2.5) : rand(3, 7); // much too crowded: thin out faster
   if (excess <= 0) return;
@@ -372,7 +372,7 @@ function updateSpotlight(dt) {
   spotlightT -= dt;
   if (spotlightT > 0) return;
   spotlightT = rand(14, 26);
-  const pool = world.creatures.filter((c) => c.nameMesh && !c.dead && !['arrive', 'leave', 'launch', 'gone', 'away', 'recede'].includes(c.state));
+  const pool = world.creatures.filter((c) => c.nameMesh && !c.dead && !['arrive', 'leave', 'launch', 'gone', 'away', 'recede', 'wait', 'melt'].includes(c.state));
   if (pool.length) pool[Math.floor(Math.random() * pool.length)].showName(6);
 }
 

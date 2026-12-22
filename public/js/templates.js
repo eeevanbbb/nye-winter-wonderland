@@ -59,8 +59,8 @@ const DEER = {
   legs: [
     { x0: 430, x1: 486, phase: 0 },
     { x0: 486, x1: 545, phase: Math.PI },
-    { x0: 150, x1: 220, phase: Math.PI * 0.5 },
-    { x0: 220, x1: 280, phase: Math.PI * 1.5 },
+    { x0: 150, x1: 218, phase: Math.PI * 0.5 },
+    { x0: 218, x1: 280, phase: Math.PI * 1.5 },
   ],
   layers: [
     { tubes: [
@@ -202,7 +202,7 @@ const hex = (r) => 'M ' + [0, 1, 2, 3, 4, 5].map((k) => {
 }).join(' L ') + ' Z';
 const SNOWFLAKE = {
   id: 6, key: 'snowflake', label: 'Snowflake', title: 'Draw a Snowflake',
-  blurb: 'No two are alike, so make yours count. It’ll drift through the night sky.',
+  blurb: 'No two are alike, so make yours count. It’ll fall from the night sky and melt.',
   world: 170, ground: 350,
   layers: [{ tubes: flakeTubes }, { shape: hex(74) }],
   details: [hex(40)],

@@ -30,27 +30,20 @@ export const RIGS = {
       y = y - p.flap * e2 * 0.8 * smooth(95, 220, ad) - p.fold * e2 * 0.15;
     }
     if (p.tilt && y < 340) [x, y] = rot(x, y, 350, 340, p.tilt * smooth(340, 250, y) * smooth(125, 95, ad));
+    if (p.head) { // turning its head all the way round: the face narrows to a sliver and comes back
+      const w = smooth(352, 322, y) * smooth(128, 98, Math.abs(x - 350));
+      x = 350 + (x - 350) * lerp(1, Math.max(0.04, Math.abs(Math.cos(p.head))), w); // never mirrored, so no fold
+    }
     return [x, y];
   },
-  deer(x, y, p, tpl) {
-    // Legs swing from the hip. A single mesh can't let two legs overlap, so each leg only ever swings
-    // *away* from its neighbour (the outer leg of each pair swings outward, the inner one inward), and its
-    // influence fades smoothly across its width: the legs step without tearing into each other.
-    const hip = 428;
-    if (y > hip - 12) {
-      let wsum = 0, th = 0, cx = 0;
-      for (const leg of tpl.legs) {
-        const c = (leg.x0 + leg.x1) / 2, half = (leg.x1 - leg.x0) / 2;
-        const w = Math.exp(-Math.pow(Math.abs(x - c) / (half * 0.95), 6));
-        const pairMid = leg.x0 === tpl.legs.find((l) => l.x1 === leg.x0)?.x1 ? leg.x0 : leg.x1; // shared edge of the pair
-        const dir = Math.sign(c - pairMid) || 1;
-        wsum += w; th += w * dir * (1 - Math.cos(p.walk + leg.phase)) / 2; cx += w * c;
-      }
-      if (wsum > 1e-3) {
-        const a = p.walkAmt * 0.36 * (th / wsum) * Math.min(1, wsum) * smooth(hip - 12, hip + 28, y);
-        const px = cx / wsum, dx = x - px, dy = y - hip, ca = Math.cos(a), sa = Math.sin(a);
-        x = px + dx * ca + dy * sa; y = hip - dx * sa + dy * ca;
-      }
+  deer(x, y, p, tpl, part = PARTS.deer(x, y, tpl)) {
+    // Each leg is its own piece of a "torn" mesh, so all four swing independently (and can pass each other).
+    // A leg pivots at the hip and stays joined to the body: its swing fades in just below the belly.
+    if (part > 0) {
+      const leg = tpl.legs[part - 1], c = (leg.x0 + leg.x1) / 2, ph = p.walk + leg.phase;
+      const a = p.walkAmt * 0.25 * Math.sin(ph) * smooth(DEER_BELLY, DEER_BELLY + 50, y);
+      [x, y] = rot(x, y, c, DEER_BELLY - 12, a);
+      y -= p.walkAmt * Math.max(0, Math.cos(ph)) * 9 * smooth(520, 610, y); // the swinging leg lifts its hoof
     }
     const w = smooth(470, 560, x) * (1 - smooth(330, 430, y));
     if (w > 0 && p.graze) [x, y] = rot(x, y, 505, 320, p.graze * 0.95 * w);
@@ -182,7 +175,13 @@ const bigEdge = (y) => { // x of Bigfoot's left body edge at height y
   for (let i = 1; i < BIG_SIDE.length; i++) if (y <= BIG_SIDE[i][1]) { const [x0, y0] = BIG_SIDE[i - 1], [x1, y1] = BIG_SIDE[i]; return x0 + ((x1 - x0) * (y - y0)) / (y1 - y0); }
   return BIG_SIDE[BIG_SIDE.length - 1][0];
 };
+const DEER_BELLY = 452; // below this, each leg is its own part
 const PARTS = {
+  deer(x, y, tpl = byKey.deer) { // 0 body, 1..4 the legs in tpl.legs order
+    if (y <= DEER_BELLY) return 0;
+    const i = tpl.legs.findIndex((l) => x >= l.x0 && x < l.x1);
+    return i + 1;
+  },
   bigfoot(x, y) { // 0 body, 1 left arm, 2 right arm, 3 left leg, 4 right leg
     if (y > 500) { if (x < 205) return 1; if (x > 495) return 2; if (y > 508) return x < 350 ? 3 : 4; }
     if (y > 214 && y < 520) { const e = bigEdge(Math.min(y, 500)) - 4; if (x < e) return 1; if (x > 700 - e) return 2; }
@@ -306,9 +305,9 @@ export class Creature {
     this.nameShow = 0; this.nameTarget = 0;
 
     this.pose = { t: rand(0, 100), flap: 0, flapPhase: rand(0, TAU), flapAmp: 1, fold: 0, tilt: 0, walk: rand(0, TAU), walkAmt: 0, graze: 0, tail: 0, bob: 0, flipper: 0, foot: 0, waddle: 0, leg: 0, arm: 0,
-      armL: 0, armR: 0, liftL: 0, liftR: 0, rock: 0, spread: 0, rod: 0, wind: 0, shake: 0, lean: 0, wiggle: 0, sway: 0 };
+      armL: 0, armR: 0, liftL: 0, liftR: 0, rock: 0, spread: 0, rod: 0, wind: 0, shake: 0, lean: 0, wiggle: 0, sway: 0, head: 0 };
     this.x = 0; this.y = 0; this.size = this.tpl.world; this.sizeMul = 1;
-    this.facing = Math.random() < 0.5 ? 1 : -1; this.fx = this.facing; this.spinX = 1;
+    this.facing = Math.random() < 0.5 ? 1 : -1; this.fx = this.facing; this.spinX = 1; this.squash = 1; this.spread = 1;
     this.rotZ = 0; this.hop = 0;
     this.opacity = 0; this.opacityTarget = 1;
     this.glow = 0; this.haloAmt = 0.07;
@@ -368,13 +367,14 @@ export class Creature {
       const a = rand(0, TAU);
       this.vx = Math.cos(a) * 40; this.vy = Math.sin(a) * 40;
       if (this.key === 'goose') { this.setState('fly'); this.joinFlock(); } else this.setState('drift');
+      if (this.key === 'snowflake') this.startFall();
       this.updateSize();
       return;
     }
     this.rotZ = 0; this.hop = 0;
     if (this.key === 'bigfoot') { this.startCrossing(spot); this.updateSize(); return; }
     if (this.key === 'bear') { this.startSled(); this.updateSize(); return; }
-    if (this.key === 'otter') { this.facing = Math.sign(pond(this.W).cx - this.x) || 1; this.fx = this.facing; this.catches = 0; this.setState('fish', rand(3, 8)); this.updateSize(); return; }
+    if (this.key === 'otter') { this.holePos = null; this.holeAmt = 0; this.facing = Math.sign(pond(this.W).cx - this.x) || 1; this.fx = this.facing; this.catches = 0; this.setState('fish', rand(3, 8)); this.updateSize(); return; }
     if (this.key === 'owl') { this.target = randomSpot('owl', this.W); this.setState('fly', rand(12, 35)); this.vx = rand(-60, 60); }
     else if (this.key === 'skater') {
       const p = pond(this.W);
@@ -436,12 +436,13 @@ export class Creature {
     return best;
   }
 
-  // Crowd control: wander off-screen for a while (snowflakes and lanterns recede into the distance instead), then come back.
+  // Crowd control: wander off-screen for a while (lanterns recede into the distance; snowflakes just stay away after they melt), then come back.
   wanderOff() {
     if (this.dead || this.key === 'bigfoot') return false; // Bigfoot keeps his own (rare) schedule
-    if (!['fly', 'perch', 'toPerch', 'walk', 'graze', 'look', 'waddle', 'idle', 'hop', 'skate', 'spin', 'drift', 'sled', 'climb', 'rest', 'fish', 'bound'].includes(this.state)) return false;
+    if (!['fly', 'perch', 'toPerch', 'walk', 'graze', 'look', 'waddle', 'idle', 'hop', 'skate', 'spin', 'drift', 'fall', 'sled', 'climb', 'rest', 'fish', 'bound'].includes(this.state)) return false;
     this.nameTarget = 0;
-    if (this.key === 'snowflake' || this.key === 'lantern') { this.roaming = true; this.setState('recede'); return true; }
+    if (this.key === 'snowflake') { this.roaming = true; return true; } // melts as usual, then stays away a while
+    if (this.key === 'lantern') { this.roaming = true; this.setState('recede'); return true; }
     this.leave();
     this.roaming = true;
     return true;
@@ -466,7 +467,8 @@ export class Creature {
       return;
     }
     if (this.key === 'bear' || this.key === 'otter') { this.opacity = 0; return; } // fade in where they are
-    if (this.key === 'snowflake' || this.key === 'lantern') { this.sizeMul = 0.06; this.opacity = 0; this.growing = true; return; } // from the distance
+    if (this.key === 'snowflake') { this.startFall(true); return; }                                   // falls in from the top (or the distance)
+    if (this.key === 'lantern') { this.sizeMul = 0.06; this.opacity = 0; this.growing = true; return; } // from the distance
     if (this.key === 'skater') { this.opacity = 0; return; }                                              // fades in on the ice
     const side = spot.x < W / 2 ? -1 : 1;
     let from;
@@ -479,8 +481,13 @@ export class Creature {
   }
 
   launch() { // midnight: become a firework
-    if (this.key === 'bigfoot') return this.party();
+    if (this.key === 'penguin') return this.party(); // the penguins are the midnight dancers
+    if (this.key === 'bigfoot' && this.state === 'away') return; // Bigfoot keeps out of sight
     if (this.state === 'arrive' || this.state === 'leave' || this.dead) return;
+    if (this.key === 'snowflake') { // even mid-melt or between falls
+      if (this.state === 'wait' || this.state === 'melt') { const s = randomSpot('snowflake', this.W); this.x = s.x; this.y = s.y; this.opacity = 1; }
+      this.squash = 1; this.spread = 1; this.sizeMul = 1; this.opacityTarget = 1;
+    }
     this.releasePerch();
     this.setState('launch');
     this.leaveFlock();
@@ -507,6 +514,7 @@ export class Creature {
     else if (this.state === 'gone' || this.state === 'away') { this.opacity = 0; }
     else if (this.state === 'arrive') this.animateInPlace(dt);
     else this[this.key](dt);
+    if (!this.sky && !this.free && this.key !== 'owl' && !['launch', 'gone', 'away', 'arrive'].includes(this.state)) this.avoidHoles();
     if (['launch', 'gone', 'away', 'arrive'].includes(this.state)) {
       for (const m of Object.values(this.props)) m.material.opacity *= Math.exp(-dt * 6);
       if (this.props.line) this.props.line.material.opacity = 0;
@@ -529,7 +537,7 @@ export class Creature {
     const s = this.size * this.sizeMul;
     const flip = ['deer', 'skater', 'goose', 'bear', 'otter'].includes(this.key) ? this.fx : 1;
     this.root.position.set(this.x, this.y + this.hop, 0);
-    this.root.scale.set(s * flip * this.spinX || 0.0001, s, 1);
+    this.root.scale.set(s * flip * this.spinX * this.spread || 0.0001, s * this.squash, 1);
     this.root.rotation.z = this.rotZ;
     this.mat.uniforms.uOpacity.value = this.opacity;
     this.mat.uniforms.uGlow.value = this.glow;
@@ -562,6 +570,19 @@ export class Creature {
   }
 
   // Shared walking movement; returns true on arrival.
+  // Nobody walks (or skates) over an otter's ice-fishing hole: anyone who'd step onto one is nudged around it.
+  avoidHoles() {
+    for (const o of this.world.creatures) {
+      if (o === this || o.key !== 'otter' || o.dead || !o.holePos || (o.holeAmt || 0) < 0.1) continue;
+      const h = o.size * 0.16, rx = h * 1.375 + this.size * 0.14, ry = h * 0.5 + this.size * 0.06; // hole half-size + clearance for feet
+      const dx = (this.x - o.holePos.x) / rx, dy = (this.y - o.holePos.y) / ry, d = Math.hypot(dx, dy);
+      if (d >= 1) continue;
+      const a = d > 1e-3 ? Math.atan2(dy, dx) : Math.PI / 2;
+      this.x = o.holePos.x + Math.cos(a) * rx; this.y = o.holePos.y + Math.sin(a) * ry;
+      if (this.key === 'skater') this.kTarget = clamp(this.k + (Math.hypot(this.x - pond(this.W).cx, (this.y - pond(this.W).cy) * 1.5) > Math.hypot(o.holePos.x - pond(this.W).cx, (o.holePos.y - pond(this.W).cy) * 1.5) ? 0.12 : -0.12), 0.35, 0.88);
+    }
+  }
+
   moveToward(tx, ty, speed, dt) {
     const dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy);
     if (d < 4) return true;
@@ -617,6 +638,11 @@ export class Creature {
   // -------------------------------------------------------------- species behaviour
   owl(dt) {
     const p = this.pose, W = this.W;
+    // Very occasionally, an owl turns its head all the way round.
+    if (this.headIn === undefined) this.headIn = rand(60, 240);
+    this.headIn -= dt;
+    if (this.headIn < 0 && !p.head && this.opacity > 0.9) { this.headT = 0; p.head = 1e-4; this.headIn = rand(90, 300); }
+    if (p.head) { this.headT += dt; const u = clamp(this.headT / 1.8); p.head = TAU * u * u * (3 - 2 * u); if (u >= 1) p.head = 0; }
     if (this.state === 'perch') {
       p.fold = approach(p.fold, 1, 3, dt);
       p.flap = approach(p.flap, 0, 4, dt);
@@ -694,9 +720,29 @@ export class Creature {
     }
   }
 
+  party() { // midnight: party hat on, dance until the fireworks are over
+    if (this.dead || ['arrive', 'leave', 'away', 'gone'].includes(this.state)) return;
+    this.rotZ = 0; this.spinX = 1;
+    this.setState('party', 62);
+  }
+
   penguin(dt) {
     const p = this.pose;
     const walking = this.state === 'waddle' || this.state === 'leave';
+    if (this.props.hat && this.state !== 'party') { const m = this.props.hat; m.material.opacity *= 0.95; if (m.material.opacity < 0.02) this.dropProp('hat'); }
+    if (this.state === 'party') { // sway, stamp, flap, hop on the beat, and now and then a twirl
+      const ds = depthScale(this.y), b = p.t * 6 + this.seed;
+      p.waddle = Math.sin(b) * 0.2; p.foot = Math.sin(b);
+      p.flipper = 0.55 + 0.45 * Math.sin(b * 2);
+      this.hop = Math.abs(Math.sin(b)) * 14 * ds;
+      const tw = (this.stateT + this.seed) % 7; // a twirl every seven seconds
+      this.spinX = tw < 1.2 ? Math.cos(smooth(0, 1.2, tw) * TAU) : 1;
+      const hat = this.prop('hat', 0.3), top = this.boxToWorld(350, 92);
+      this.placeProp(hat, top.x, top.y + this.size * 0.09, this.size * (tw < 1.2 ? Math.abs(this.spinX) * 0.6 + 0.4 : 1), -p.waddle, Math.min(1, this.stateT * 2), 1);
+      if (Math.random() < dt * 2) { const c = this.colors[Math.floor(Math.random() * this.colors.length)]; this.world.particles.spawn(top.x + rand(-30, 30), top.y + 30, rand(-40, 40), rand(60, 140), c[0], c[1], c[2], { life: 1.2, size: 6 }); }
+      if (this.timer < 0) { this.hop = 0; this.spinX = 1; p.flipper = 0; this.setState('idle', rand(1, 3)); }
+      return;
+    }
     if (walking) {
       p.walk += dt * TAU * 2.1;
       p.waddle = Math.sin(p.walk) * 0.11; p.foot = Math.sin(p.walk);
@@ -732,12 +778,6 @@ export class Creature {
     this.setState('stomp');
   }
 
-  party() { // midnight: party hat on, dance
-    if (this.dead) return;
-    if (this.state === 'away') { const s = randomSpot('bigfoot', this.W); this.x = s.x; this.y = s.y; this.opacity = 0; this.opacityTarget = 1; this.roaming = false; this.updateSize(); }
-    this.rotZ = 0;
-    this.setState('party', 62);
-  }
 
   bigfoot(dt) {
     const p = this.pose, st = this.state;
@@ -752,8 +792,6 @@ export class Creature {
         this.world.particles.burst(f.x, f.y, [[0.92, 0.96, 1]], 14, { speed: 60, life: 0.7, size: 6, grav: 60 });
       }
     };
-    if (this.props.hat && st !== 'party') { const m = this.props.hat; m.material.opacity *= 0.95; if (m.material.opacity < 0.02) this.dropProp('hat'); }
-
     if (st === 'stomp' || st === 'leave') {
       step();
       this.rotZ = approach(this.rotZ, 0, 6, dt);
@@ -788,16 +826,6 @@ export class Creature {
         const c = this.boxToWorld(350, 300); this.world.particles.burst(c.x, c.y, [[0.92, 0.96, 1]], 40, { speed: 90, life: 0.9, size: 6, grav: 60 }); // brushes off
         this.setState('stomp');
       }
-    } else if (st === 'party') { // midnight: hat on, dance
-      const b = p.t * 6;
-      p.rock = Math.sin(b) * 0.14; p.armL = 2.2 + 0.45 * Math.sin(b); p.armR = 2.2 + 0.45 * Math.sin(b + Math.PI);
-      p.liftL = Math.max(0, Math.sin(b)) * 20; p.liftR = Math.max(0, -Math.sin(b)) * 20; p.spread = 0;
-      this.hop = Math.abs(Math.sin(b)) * 22 * depthScale(this.y);
-      this.rotZ = 0;
-      const hat = this.prop('hat', 0.36), top = this.boxToWorld(350, 70);
-      this.placeProp(hat, top.x, top.y + this.size * 0.11, this.size, -p.rock, Math.min(1, this.stateT * 2), 1);
-      if (Math.random() < dt * 3) { const c = this.colors[Math.floor(Math.random() * this.colors.length)]; this.world.particles.spawn(top.x + rand(-40, 40), top.y + 40, rand(-40, 40), rand(60, 140), c[0], c[1], c[2], { life: 1.2, size: 7 }); }
-      if (this.timer < 0) { this.hop = 0; this.startCrossing({ x: this.x, y: this.y }); }
     } else this.setState('stomp');
   }
 
@@ -863,7 +891,9 @@ export class Creature {
     // the hole in the ice under the end of the line
     const hole = this.prop('hole', 0.16);
     this.holeAmt = approach(this.holeAmt || 0, fishing ? 1 : 0, 3, dt);
-    const hp = this.boxToWorld(640, 628, false);
+    // cut where the line goes in when fishing starts; it then stays put on the ice (it doesn't hop with the otter)
+    if (!this.holePos || (fishing && this.holeAmt < 0.05)) { const at = this.boxToWorld(640, 628, false); this.holePos = { x: at.x, y: at.y - this.hop }; }
+    const hp = this.holePos;
     this.placeProp(hole, hp.x, hp.y - this.size * 0.01, this.size, 0, this.holeAmt, -1);
     // the fishing line, from the rod tip down into the hole (swings free while bounding)
     const tip = this.boxToWorld(640, 214), end = fishing ? { x: hp.x + Math.sin(p.t * 25) * (p.wiggle || 0) * 0.15, y: hp.y } : { x: tip.x, y: tip.y - this.size * 0.25 };
@@ -947,10 +977,64 @@ export class Creature {
     this.drift(dt, 20 * this.depth * Math.max(0.15, this.sizeMul));
   }
 
+  // Snowflakes fall: on the wall, from the top of the sky to the meadow, where they settle and melt; on the
+  // ceiling (looking up), from far away towards you until they drift past. Then a new fall begins.
+  startFall(fromTop = false) {
+    this.squash = 1; this.spread = 1; this.opacityTarget = 1; this.rotZ = rand(0, TAU);
+    this.spin = rand(0.2, 0.45) * (Math.random() < 0.5 ? -1 : 1);
+    if (this.sky) {
+      if (fromTop) { this.sizeMul = 0.12; this.opacity = 0; }
+      else if (this.opacity < 0.5) this.sizeMul = rand(0.25, 1.1); // not on screen yet: start somewhere along the fall, so flakes don't move in step
+    } else {
+      this.landY = rand(50, 400);
+      this.depth = depthScale(this.landY) * 0.8; this.updateSize();
+      this.fallSpeed = rand(28, 45) * this.depth;
+      if (fromTop) { this.x = rand(0.06, 0.94) * this.W; this.y = 1000 + this.size * 0.6; this.opacity = 1; }
+      this.vx = rand(-12, 12);
+    }
+    this.setState('fall');
+  }
+
   snowflake(dt) {
-    this.rotZ += this.spin * dt;
-    if (this.distance(dt)) return;
-    this.drift(dt, 28 * this.depth * Math.max(0.15, this.sizeMul));
+    const st = this.state, s = this.size * this.sizeMul;
+    if (st === 'wait') { // between falls
+      this.opacity = 0;
+      if (this.timer < 0) { if (this.roaming) this.goAway(); else this.startFall(true); }
+      return;
+    }
+    if (this.sky) {
+      this.rotZ += this.spin * dt;
+      this.sizeMul *= Math.exp(dt * 0.07);
+      if (this.sizeMul > 1.3) this.opacityTarget = 0; // drifting past you
+      if (this.sizeMul > 1.3 && this.opacity < 0.02) { this.setState('wait', rand(2, 8)); return; }
+      this.drift(dt, 28 * this.depth * Math.max(0.2, this.sizeMul));
+      return;
+    }
+    if (st === 'fall') {
+      this.rotZ += this.spin * dt;
+      this.vx += (Math.sin(this.pose.t * 0.7 + this.seed) * 22 - this.vx) * Math.min(1, dt * 0.8); // flutter side to side
+      this.x += this.vx * dt;
+      this.y -= this.fallSpeed * dt;
+      if (this.y - s * 0.42 <= this.landY) { // touchdown
+        this.y = this.landY + s * 0.42;
+        this.meltFrom = this.rotZ;
+        this.meltTo = Math.round(this.rotZ / (Math.PI / 3)) * (Math.PI / 3); // settles flat on a point
+        this.world.particles.burst(this.x, this.landY + 4, [[1, 1, 1], [0.85, 0.92, 1]], 12, { speed: 45, life: 0.7, size: 4, grav: -40 });
+        this.setState('melt');
+      }
+      return;
+    }
+    if (st === 'melt') {
+      const u = this.stateT;
+      this.rotZ = u < 0.8 ? lerp(this.meltFrom, this.meltTo, smooth(0, 0.8, u)) : 0; // a sixth of a turn looks identical, so 0 once settled (keeps the slump level)
+      const m = smooth(1.2, 7, u); // slowly slumps into a little puddle, then is gone
+      this.squash = lerp(1, 0.16, m);
+      this.spread = lerp(1, 1.3, m);
+      this.y = this.landY + s * 0.42 * this.squash;
+      this.glow = 0.1 * m;
+      if (u > 5.5) this.opacityTarget = 0;
+      if (u > 5.5 && this.opacity < 0.02) { this.glow = 0; this.squash = 1; this.spread = 1; this.setState('wait', rand(2, 9)); }
+    }
   }
 
   // Receding into the distance (crowd control) and drifting back in.
