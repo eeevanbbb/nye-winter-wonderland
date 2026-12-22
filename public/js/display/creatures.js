@@ -98,6 +98,15 @@ export const RIGS = {
     if (p.shake && y < 270 && x < 520) [x, y] = rot(x, y, 370, 280, p.shake * smooth(275, 240, y) * smooth(520, 490, x));
     return rot(x, y, 350, 625, p.lean || 0);
   },
+  lantern(x, y, p) {
+    if (y > 592) {
+      const k = smooth(592, 612, y);
+      x = 350 + (x - 350) * (1 + 0.1 * k * Math.sin(p.t * 13));
+      y = 600 + (y - 600) * (1 + 0.14 * k * Math.sin(p.t * 9 + 1));
+    }
+    x = 350 + (x - 350) * (1 + 0.012 * Math.sin(p.t * 1.7));
+    return rot(x, y, 350, 90, p.sway || 0);
+  },
   snowflake(x, y, p) {
     const s = 1 + 0.025 * Math.sin(p.t * 1.3);
     return [350 + (x - 350) * s, 350 + (y - 350) * s];
@@ -228,7 +237,7 @@ function propTexture(kind) {
 export function depthScale(y) { return lerp(1.12, 0.58, clamp(y / HORIZON)); }
 
 // Creatures that drift freely through the air (everywhere on the ceiling; in the sky above the meadow on the wall).
-export const FREE_FLYERS = new Set(['goose', 'snowflake']);
+export const FREE_FLYERS = new Set(['goose', 'lantern', 'snowflake']);
 
 export function randomSpot(key, W) {
   if (SCENE === 'sky') return { x: rand(0.1, 0.9) * W, y: rand(110, 890) };
@@ -297,7 +306,7 @@ export class Creature {
     this.nameShow = 0; this.nameTarget = 0;
 
     this.pose = { t: rand(0, 100), flap: 0, flapPhase: rand(0, TAU), flapAmp: 1, fold: 0, tilt: 0, walk: rand(0, TAU), walkAmt: 0, graze: 0, tail: 0, bob: 0, flipper: 0, foot: 0, waddle: 0, leg: 0, arm: 0,
-      armL: 0, armR: 0, liftL: 0, liftR: 0, rock: 0, spread: 0, rod: 0, wind: 0, shake: 0, lean: 0, wiggle: 0 };
+      armL: 0, armR: 0, liftL: 0, liftR: 0, rock: 0, spread: 0, rod: 0, wind: 0, shake: 0, lean: 0, wiggle: 0, sway: 0 };
     this.x = 0; this.y = 0; this.size = this.tpl.world; this.sizeMul = 1;
     this.facing = Math.random() < 0.5 ? 1 : -1; this.fx = this.facing; this.spinX = 1;
     this.rotZ = 0; this.hop = 0;
@@ -313,7 +322,8 @@ export class Creature {
     this.seed = rand(0, 100);
     this.spin = rand(0.2, 0.45) * (Math.random() < 0.5 ? -1 : 1);
     this.followers = { '-1': null, '1': null };
-    this.baseHalo = 0.07;
+    this.baseHalo = this.key === 'lantern' ? 0.22 : 0.07;
+    if (this.key === 'lantern') this.halo.material.color.setRGB(1, 0.62, 0.28);
     this.props = {};
   }
 
@@ -426,12 +436,12 @@ export class Creature {
     return best;
   }
 
-  // Crowd control: wander off-screen for a while (snowflakes recede into the distance instead), then come back.
+  // Crowd control: wander off-screen for a while (snowflakes and lanterns recede into the distance instead), then come back.
   wanderOff() {
     if (this.dead || this.key === 'bigfoot') return false; // Bigfoot keeps his own (rare) schedule
     if (!['fly', 'perch', 'toPerch', 'walk', 'graze', 'look', 'waddle', 'idle', 'hop', 'skate', 'spin', 'drift', 'sled', 'climb', 'rest', 'fish', 'bound'].includes(this.state)) return false;
     this.nameTarget = 0;
-    if (this.key === 'snowflake') { this.roaming = true; this.setState('recede'); return true; }
+    if (this.key === 'snowflake' || this.key === 'lantern') { this.roaming = true; this.setState('recede'); return true; }
     this.leave();
     this.roaming = true;
     return true;
@@ -456,7 +466,7 @@ export class Creature {
       return;
     }
     if (this.key === 'bear' || this.key === 'otter') { this.opacity = 0; return; } // fade in where they are
-    if (this.key === 'snowflake') { this.sizeMul = 0.06; this.opacity = 0; this.growing = true; return; } // from the distance
+    if (this.key === 'snowflake' || this.key === 'lantern') { this.sizeMul = 0.06; this.opacity = 0; this.growing = true; return; } // from the distance
     if (this.key === 'skater') { this.opacity = 0; return; }                                              // fades in on the ice
     const side = spot.x < W / 2 ? -1 : 1;
     let from;
@@ -523,7 +533,7 @@ export class Creature {
     this.root.rotation.z = this.rotZ;
     this.mat.uniforms.uOpacity.value = this.opacity;
     this.mat.uniforms.uGlow.value = this.glow;
-    this.halo.material.opacity = this.haloAmt * this.opacity;
+    this.halo.material.opacity = this.haloAmt * this.opacity * (this.key === 'lantern' ? 0.8 + 0.4 * Math.sin(this.pose.t * 2.1 + this.seed) : 1);
     let order;
     if (this.state === 'arrive') order = ORDER.arrival;
     else if (this.sky) order = ORDER.ground + this.depth * 300 + (this.state === 'launch' ? 400 : 0);
@@ -570,6 +580,7 @@ export class Creature {
     if (this.key === 'penguin') { const ph = p.t * TAU * 1.6; p.waddle = Math.sin(ph) * 0.1; p.foot = Math.sin(ph); p.flipper = 0.45 + 0.45 * Math.sin(p.t * TAU * 2.2); }
     if (this.key === 'skater') { p.leg = 0.6 + 0.4 * Math.sin(p.t * 1.6); p.arm = Math.sin(p.t * 1.3) * 0.7; }
     if (this.key === 'goose') { p.flapPhase += dt * TAU * 1.2; p.flapF = 0.6 + 0.4 * Math.sin(p.flapPhase); }
+    if (this.key === 'lantern') { p.sway = Math.sin(p.t * 0.9) * 0.06; }
     if (this.key === 'bigfoot') { p.armR = 2.35 + 0.35 * Math.sin(p.t * 8); p.armL = 0.15; p.rock = Math.sin(p.t * 2) * 0.03; p.liftL = p.liftR = 0; }
     if (this.key === 'bear') { p.wind = 0.8; this.hop = Math.abs(Math.sin(p.t * 3)) * 4; }
     if (this.key === 'otter') { p.rod = Math.sin(p.t * 2) * 0.06; p.lean = Math.sin(p.t * 1.5) * 0.04; }
@@ -917,7 +928,7 @@ export class Creature {
     this.updateSize();
   }
 
-  // Gentle wandering steering used by snowflakes (and anything leaving the sky).
+  // Gentle wandering steering used by lanterns and snowflakes (and anything leaving the sky).
   drift(dt, speed) {
     if (this.state !== 'leave' && (!this.target || Math.hypot(this.target.x - this.x, this.target.y - this.y) < 60)) this.target = randomSpot(this.key, this.W);
     const dx = this.target.x - this.x, dy = this.target.y - this.y, d = Math.hypot(dx, dy) || 1;
@@ -927,17 +938,31 @@ export class Creature {
     this.x += this.vx * dt; this.y += this.vy * dt;
   }
 
+  lantern(dt) {
+    const p = this.pose;
+    p.sway = Math.sin(p.t * 0.8 + this.seed) * 0.07;
+    this.glow = 0.03 + 0.03 * Math.sin(p.t * 2.1 + this.seed);
+    this.rotZ = approach(this.rotZ, 0, 2, dt);
+    if (this.distance(dt)) return;
+    this.drift(dt, 20 * this.depth * Math.max(0.15, this.sizeMul));
+  }
+
   snowflake(dt) {
     this.rotZ += this.spin * dt;
+    if (this.distance(dt)) return;
+    this.drift(dt, 28 * this.depth * Math.max(0.15, this.sizeMul));
+  }
+
+  // Receding into the distance (crowd control) and drifting back in.
+  distance(dt) {
     if (this.state === 'recede') { // shrink away into the distance, then vanish
       this.sizeMul = approach(this.sizeMul, 0.04, 0.3, dt);
       if (this.sizeMul < 0.14) this.opacityTarget = 0;
-      if (this.sizeMul < 0.1 && this.opacity < 0.02) { this.goAway(); return; }
+      if (this.sizeMul < 0.1 && this.opacity < 0.02) { this.goAway(); return true; }
     } else if (this.growing) { // drifting back in from far away
       this.sizeMul = approach(this.sizeMul, 1, 0.3, dt);
       if (this.sizeMul > 0.98) { this.sizeMul = 1; this.growing = false; }
     }
-    this.drift(dt, 28 * this.depth * Math.max(0.15, this.sizeMul));
   }
 
   // V formations: each goose follows a leader, offset behind and to one side.

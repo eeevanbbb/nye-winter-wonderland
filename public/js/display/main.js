@@ -103,7 +103,7 @@ const flash = $('flash');
 
 function startArrival(c) {
   const W = world.W;
-  const big = { owl: 600, deer: 560, goose: 620, snowflake: 560, bigfoot: 640, bear: 580, otter: 560 }[c.key] || 520;
+  const big = { owl: 600, deer: 560, goose: 620, snowflake: 560, lantern: 500, bigfoot: 640, bear: 580, otter: 560 }[c.key] || 520;
   const cx = W / 2, cyCenter = 575;
   const feetY = cyCenter - ((c.tpl.ground - 350) / 700) * big;
   c.setState('arrive');

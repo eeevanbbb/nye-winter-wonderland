@@ -4,11 +4,11 @@ A teamLab-style party installation. Guests colour in a printed creature, hold it
 come alive in a projected winter night. There are two scenes, and you can switch between them or run both at once:
 
 - **Winter Wonderland** (for a wall): owls soar and perch in the pines, deer wander and graze, party penguins
-  waddle and hop, ice skaters glide and spin across a frozen pond, snow geese and snowflakes drift
+  waddle and hop, ice skaters glide and spin across a frozen pond, snow geese, wish lanterns and snowflakes drift
   through the sky, a polar bear sleds downhill (and wipes out), an otter ice-fishes, and every so often,
-  if you're lucky, Bigfoot stomps through. All nine creatures live here.
+  if you're lucky, Bigfoot stomps through. All ten creatures live here.
 - **Night Sky** (for the ceiling): you're lying on your back in a snowy forest looking straight up. Owls, snow
-  geese flying in V formation and spinning snowflakes drift in every direction under an
+  geese flying in V formation, glowing wish lanterns and spinning snowflakes drift in every direction under an
   aurora, with no "up", so it reads from anywhere in the room.
 
 It's New Year's and winter themed, not Christmas.
@@ -89,8 +89,8 @@ those pages count as new drawings. Use them only if you can't print from the pri
 
 | Scene | Creatures | Ready-to-print PDF |
 |---|---|---|
-| Winter Wonderland | all nine | [`templates-winter.pdf`](templates-winter.pdf) |
-| Night Sky | Snowy Owl, Snow Goose, Snowflake | [`templates-sky.pdf`](templates-sky.pdf) |
+| Winter Wonderland | all ten | [`templates-winter.pdf`](templates-winter.pdf) |
+| Night Sky | Snowy Owl, Snow Goose, Wish Lantern, Snowflake | [`templates-sky.pdf`](templates-sky.pdf) |
 
 - Print at **100% / "Actual size"** on US Letter.
 - **Don't trim the black squares.** The corner ones tell the scanner which creature it is and straighten the
@@ -111,8 +111,8 @@ On the projector laptop, open **`http://localhost:8080/display`** and press **F*
   that scene within a second, and the choice is remembered across restarts.
 - **Two projectors at once** (for example the wall *and* the ceiling): open each scene's **Pinned display** link
   (`/display?scene=winter` and `/display?scene=sky`) on its own projector. A pinned display ignores the switcher.
-- **Each scene only shows its own creatures.** Winter Wonderland shows all nine; Night Sky shows only the
-  flyers (owl, goose, snowflake), so a scanned deer appears on the wall but not the ceiling. A scan made for a scene that isn't showing is still
+- **Each scene only shows its own creatures.** Winter Wonderland shows all ten; Night Sky shows only the
+  flyers (owl, goose, lantern, snowflake), so a scanned deer appears on the wall but not the ceiling. A scan made for a scene that isn't showing is still
   saved, and appears when that scene is shown.
 - On the ceiling, point the projector straight up and let the image fill as much of the ceiling as you can.
   Arrival titles and the countdown read from the projector's "bottom" edge, so put that edge toward where
@@ -260,10 +260,11 @@ subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke s
 - **Bigfoot:** rarely seen. After his arrival he stomps off, and only reappears every couple of minutes,
   crossing the meadow from one side to the other. On the way he might stop to wave at everyone, or flop over
   and make a snow angel. At midnight he comes out no matter what, puts on a party hat and dances
+- **Wish lantern:** sways, its flame flickers, and it glows with a warm halo as it drifts
 - **Snowflake:** slowly spins and drifts, gently "breathing"
 
-When there are lots of drawings, some wander off-screen for a while and come back later (snowflakes shrink
-away into the distance instead), so the scene never gets too crowded. Owls keep their distance from each
+When there are lots of drawings, some wander off-screen for a while and come back later (snowflakes and lanterns
+shrink away into the distance instead), so the scene never gets too crowded. Owls keep their distance from each
 other; only geese fly together.
 
 On the ceiling, creatures are drawn at different depths (nearer ones are bigger and pass in front), and the
@@ -279,7 +280,7 @@ ceiling), and a bloom pass adds the glow.
 ```
 server.js                    Node server, no dependencies: static files, uploads, live events, HTTPS
 printed/                     PDFs made on the print page + printed-sheets.json (not in git)
-templates*.pdf               Ready-to-print templates (winter = all nine, sky = the three flyers)
+templates*.pdf               Ready-to-print templates (winter = all ten, sky = the four flyers)
 public/
   index.html                 Control panel
   display.html               Projector page
