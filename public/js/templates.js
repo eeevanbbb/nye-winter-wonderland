@@ -220,8 +220,15 @@ const shag = (pts, out) => pts.map(([x, y], k) => {
   const [px, py] = pts[k - 1];
   return `L ${(px + x) / 2 + out} ${(py + y) / 2 + 6} L ${x} ${y}`;
 }).join(' ');
-const bigArmL = `M 266 224 ${shag([[266, 224], [226, 232], [198, 268], [184, 316], [170, 366], [156, 414], [142, 456]], -13)}
-  C 128 494 172 512 190 482 C 206 440 222 396 238 356 C 246 330 254 300 262 280 Z`;
+// Arms hang from a round shoulder joint drawn over the body (like a paper puppet's fastener), with a gap
+// between arm and body below it, so on screen an arm can swing to any angle around the joint's centre.
+export const BIG_SHOULDER = { x: 236, y: 250, r: 30 };
+const bigArm = (side) => { // side -1 = left, 1 = right (mirrored, with the arcs' sweep flipped)
+  const X = (x) => (side < 0 ? x : 700 - x), sw = side < 0 ? 0 : 1;
+  const pts = [[206, 250], [192, 300], [178, 350], [166, 400], [154, 450], [148, 478]].map(([x, y]) => [X(x), y]);
+  return `M ${X(236)} 220 A 30 30 0 0 ${sw} ${X(206)} 250 ${shag(pts, 12 * side)}
+  C ${X(136)} 514 ${X(188)} 530 ${X(198)} 494 L ${X(204)} 440 L ${X(211)} 380 L ${X(217)} 320 L ${X(226)} 279 A 30 30 0 1 ${sw} ${X(236)} 220 Z`;
+};
 const bigLegL = 'M 284 486 C 282 530 280 566 282 596 C 248 600 214 610 208 632 C 206 648 230 652 256 652 L 344 652 C 350 620 348 560 350 500 Z';
 const tufts = (pts) => pts.map(([x, y]) => `M ${x - 10} ${y - 8} L ${x} ${y + 6} L ${x + 10} ${y - 8}`).join(' ');
 const bigSideR = [[432, 214], [462, 244], [476, 290], [476, 340], [466, 392], [452, 440], [436, 478], [422, 500]];
@@ -231,18 +238,18 @@ const BIGFOOT = {
   blurb: 'Rarely seen, never photographed. Fill him in and keep your eyes peeled.',
   world: 300, ground: 652,
   layers: [
-    { shape: bigArmL }, { shape: mirrorX(bigArmL) },
     { shape: bigLegL }, { shape: mirrorX(bigLegL) },
     { shape: `M 350 66 L 362 54 L 372 70 L 388 60 L 394 78 C 424 88 440 120 440 160 C 440 185 436 200 432 214
       ${shag(bigSideR, 13)} C 392 518 308 518 278 500 ${shag(bigSideL, -13)}
       C 264 200 260 185 260 160 C 260 120 276 88 306 78 L 312 60 L 328 70 L 338 54 Z` },
+    { shape: bigArm(-1) }, { shape: bigArm(1) }, // over the body
   ],
   details: [
     'M 350 112 C 318 112 302 140 304 170 C 306 200 326 214 350 214 C 374 214 394 200 396 170 C 398 140 382 112 350 112', // face
     'M 322 146 L 342 152 M 378 146 L 358 152', // brows
     'M 334 192 Q 350 204 366 192', // smile
     'M 350 262 C 300 262 282 320 284 380 C 286 440 316 478 350 478 C 384 478 414 440 416 380 C 418 320 400 262 350 262', // belly
-    tufts([[254, 300], [446, 300], [264, 430], [436, 430], [210, 330], [490, 330], [182, 420], [518, 420], [296, 488], [404, 488]]),
+    tufts([[256, 320], [444, 320], [264, 430], [436, 430], [192, 340], [508, 340], [176, 430], [524, 430], [296, 488], [404, 488]]),
     'M 224 640 L 224 652 M 242 638 L 242 652 M 476 640 L 476 652 M 458 638 L 458 652', // toes
   ],
   dots: [[333, 163, 8], [367, 163, 8], [350, 180, 4]],

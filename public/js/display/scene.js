@@ -208,6 +208,7 @@ export function spriteMesh(tex, w, h, order, tint = 0xffffff) {
 
 // ------------------------------------------------------------------ the moon's secret
 // Every minute or so, "E ♥ S" glints on the moon for a moment, with a few sparkles. Meant to be subtle.
+const smooth01 = (u) => { const k = Math.max(0, Math.min(1, u)); return k * k * (3 - 2 * k); };
 export class MoonNote {
   constructor(scene) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -236,9 +237,9 @@ export class MoonNote {
     if (this.t0 < 0 && t > this.next) this.t0 = t;
     let a = 0;
     if (this.t0 >= 0) {
-      const u = (t - this.t0) / 3.2;
-      if (u >= 1) { this.t0 = -1; this.next = t + 50 + Math.random() * 25; }
-      else a = Math.pow(Math.sin(Math.PI * u), 2) * (0.75 + 0.25 * Math.sin(t * 17)); // a brief, twinkling glint
+      const T = t - this.t0; // fade in over 1.2 s, stay about 4 s, fade out over 1.5 s
+      if (T >= 6.7) { this.t0 = -1; this.next = t + 50 + Math.random() * 25; }
+      else a = Math.min(smooth01(T / 1.2), smooth01((6.7 - T) / 1.5)) * (0.82 + 0.18 * Math.sin(t * 9)); // with a gentle twinkle
     }
     this.mesh.material.opacity = strength * a;
     this.mesh.visible = a > 0.002;

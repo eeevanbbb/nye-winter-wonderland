@@ -254,7 +254,7 @@ subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke s
 - **Ice skater:** glides on the pond, lifts the free leg, arms sway, scarf flutters, spins, leaves a sparkle trail
 - **Snow goose:** flapping wings, gliding, and V formations (each goose follows another, behind and to one side)
 - **Sledding polar bear:** zooms down the sledding hill on the left with its scarf streaming, skids across the
-  meadow, flips and face-plants in a puff of snow, lies there seeing stars, then trudges back up the hill with its
+  meadow and, about one run in three, flips and face-plants in a puff of snow and lies there seeing stars, then trudges back up the hill with its
   sled and does it again
 - **Ice-fishing otter:** sits by a hole in the pond ice. Something nibbles, it yanks the rod, and out comes a
   fish (it hops for joy and gobbles it) or a boot (it shakes its head and tosses it over its shoulder). Now and
