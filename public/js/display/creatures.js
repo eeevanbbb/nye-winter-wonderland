@@ -1,7 +1,7 @@
 // Living drawings: each scan becomes a bendable mesh with a per-species rig and behaviour.
 import * as THREE from 'three';
 import { byKey } from '../templates.js';
-import { ORDER, HORIZON, pond, inPond } from './scene.js';
+import { ORDER, HORIZON, pond, inPond, SLED_HILL, sledRidge } from './scene.js';
 
 const SEG = 28;
 const SEG_FOR = { deer: 64, bigfoot: 40, otter: 40 }; // finer meshes where parts are close together or thin
@@ -176,6 +176,10 @@ const bigEdge = (y) => { // x of Bigfoot's left body edge at height y
   return BIG_SIDE[BIG_SIDE.length - 1][0];
 };
 const DEER_BELLY = 452; // below this, each leg is its own part
+const PART_RANK = { // draw order of each part number (lower first)
+  bigfoot: [1, 2, 2, 1, 1], // arms over everything
+  deer: [1, 0, 2, 0, 2],                                                  // far legs, body, near legs
+};
 const PARTS = {
   deer(x, y, tpl = byKey.deer) { // 0 body, 1..4 the legs in tpl.legs order
     if (y <= DEER_BELLY) return 0;
@@ -184,7 +188,7 @@ const PARTS = {
   },
   bigfoot(x, y) { // 0 body, 1 left arm, 2 right arm, 3 left leg, 4 right leg
     if (y > 500) { if (x < 205) return 1; if (x > 495) return 2; if (y > 508) return x < 350 ? 3 : 4; }
-    if (y > 214 && y < 520) { const e = bigEdge(Math.min(y, 500)) - 4; if (x < e) return 1; if (x > 700 - e) return 2; }
+    if (y > 214 && y < 520) { const e = bigEdge(Math.min(y, 500)) - 15; if (x < e) return 1; if (x > 700 - e) return 2; } // the body keeps its whole fringe of fur
     return 0;
   },
 };
@@ -238,11 +242,20 @@ export function depthScale(y) { return lerp(1.12, 0.58, clamp(y / HORIZON)); }
 // Creatures that drift freely through the air (everywhere on the ceiling; in the sky above the meadow on the wall).
 export const FREE_FLYERS = new Set(['goose', 'lantern', 'snowflake']);
 
-export function randomSpot(key, W) {
+// Penguins stay clear of the pond, including the strip in front of it (they're tall enough to cover the ice):
+// they live beside it and on the meadow behind it, and walk round (never across) to get about.
+const penguinBanned = (W, x, y) => { const P = pond(W); return Math.abs(x - P.cx) < P.rx * 1.08 && y < P.cy + P.ry * 1.15; };
+
+export function randomSpot(key, W, side = 0) {
+  if (key === 'penguin' && SCENE !== 'sky') {
+    const P = pond(W), s = side || (Math.random() < 0.5 ? -1 : 1);
+    if (Math.random() < 0.5) return { x: s < 0 ? rand(0.12 * W, P.cx - 40) : rand(P.cx + 40, 0.88 * W), y: rand(P.cy + P.ry * 1.25, 335) }; // behind the pond
+    return { x: s < 0 ? rand(0.1 * W, P.cx - P.rx * 1.12) : rand(P.cx + P.rx * 1.12, 0.9 * W), y: rand(18, 290) };      // beside it
+  }
   if (SCENE === 'sky') return { x: rand(0.1, 0.9) * W, y: rand(110, 890) };
   if (FREE_FLYERS.has(key)) return { x: rand(0.08, 0.92) * W, y: rand(540, 910) };
   if (key === 'otter') { const p = pond(W), a = rand(0, TAU), k = rand(0.5, 0.78); return { x: p.cx + Math.cos(a) * p.rx * k, y: p.cy + Math.sin(a) * p.ry * k }; }
-  if (key === 'bear') return { x: rand(0.1, 0.9) * W, y: rand(300, 400) }; // top of the slope
+  if (key === 'bear') { const x = rand(0.07, 0.15) * W; return { x, y: sledRidge(W, x) }; } // top of the sledding hill
   if (key === 'owl') return { x: rand(0.12, 0.88) * W, y: rand(560, 860) };
   if (key === 'skater') {
     const ang = rand(0, TAU), k = rand(0.45, 0.8), p = pond(W);
@@ -280,6 +293,12 @@ export class Creature {
         const cx = (b[t * 6] + b[t * 6 + 2] + b[t * 6 + 4]) / 3, cy = (b[t * 6 + 1] + b[t * 6 + 3] + b[t * 6 + 5]) / 3;
         this.parts[t * 3] = this.parts[t * 3 + 1] = this.parts[t * 3 + 2] = partOf(cx, cy);
       }
+      // Draw the parts in a fixed order (far limbs, then body, then near limbs), so a swinging limb passes
+      // cleanly in front of or behind the rest instead of being cut up by the mesh's row order.
+      const rank = PART_RANK[this.key] || [], nt = b.length / 6, order = [...Array(nt).keys()].sort((i, j) => (rank[this.parts[i * 3]] ?? 1) - (rank[this.parts[j * 3]] ?? 1) || i - j);
+      const reorder = (arr, n) => { const out = new arr.constructor(arr.length); order.forEach((t, k) => out.set(arr.subarray(t * 3 * n, (t + 1) * 3 * n), k * 3 * n)); return out; };
+      this.base = b.length ? reorder(b, 2) : b; this.parts = reorder(this.parts, 1);
+      for (const name of Object.keys(this.geo.attributes)) { const at = this.geo.attributes[name]; at.array = reorder(at.array, at.itemSize); at.needsUpdate = true; }
     }
     this.mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: this.tex }, uOpacity: { value: 0 }, uGlow: { value: 0 } },
@@ -382,7 +401,7 @@ export class Creature {
       this.k = this.kTarget = spot.k ?? 0.6;
       this.dir = Math.random() < 0.5 ? 1 : -1;
       this.setState('skate', rand(8, 20));
-    } else { this.target = randomSpot(this.key, this.W); this.setState(this.key === 'deer' ? 'walk' : 'waddle'); }
+    } else { this.target = randomSpot(this.key, this.W, this.key === 'penguin' ? Math.sign(this.x - pond(this.W).cx) : 0); this.setState(this.key === 'deer' ? 'walk' : 'waddle'); }
     this.updateSize();
   }
 
@@ -390,12 +409,14 @@ export class Creature {
   sizeAt(spot) {
     if (this.sky || this.free) return this.tpl.world * this.depth;
     if (this.key === 'owl') return this.tpl.world;
+    if (this.key === 'bear') return this.tpl.world * depthScale(Math.min(spot.y, SLED_HILL.baseY));
     return this.tpl.world * depthScale(spot.y);
   }
 
   updateSize() {
     if (this.sky || this.free) { this.size = this.tpl.world * this.depth; return; }
     if (this.key === 'owl') this.size = this.tpl.world * (this.state === 'perch' ? 0.72 : 1);
+    else if (this.key === 'bear') this.size = this.tpl.world * depthScale(Math.min(this.y, SLED_HILL.baseY)); // the hill is all at one depth
     else this.size = this.tpl.world * depthScale(this.y);
   }
 
@@ -572,6 +593,13 @@ export class Creature {
   // Shared walking movement; returns true on arrival.
   // Nobody walks (or skates) over an otter's ice-fishing hole: anyone who'd step onto one is nudged around it.
   avoidHoles() {
+    if (this.key === 'penguin' && this.state !== 'leave' && penguinBanned(this.W, this.x, this.y)) { // step back out to the nearer side
+      const P = pond(this.W); this.x = P.cx + Math.sign(this.x - P.cx || 1) * P.rx * 1.08;
+    }
+    if ((this.key === 'penguin' || this.key === 'bear') && this.state !== 'leave') { // penguins and bears keep off the ice
+      const P = pond(this.W), g = 1.1, dx = (this.x - P.cx) / (P.rx * g), dy = (this.y - P.cy) / (P.ry * g), d = Math.hypot(dx, dy);
+      if (d < 1) { const a = Math.atan2(dy, dx); this.x = P.cx + Math.cos(a) * P.rx * g; this.y = P.cy + Math.sin(a) * P.ry * g; }
+    }
     for (const o of this.world.creatures) {
       if (o === this || o.key !== 'otter' || o.dead || !o.holePos || (o.holeAmt || 0) < 0.1) continue;
       const h = o.size * 0.16, rx = h * 1.375 + this.size * 0.14, ry = h * 0.5 + this.size * 0.06; // hole half-size + clearance for feet
@@ -764,7 +792,7 @@ export class Creature {
       p.foot = approach(p.foot, 0, 6, dt);
       p.flipper = Math.sin(p.t * 0.5) > 0.8 ? 0.4 + 0.4 * Math.sin(p.t * TAU * 3) : approach(p.flipper, 0, 4, dt);
       this.hop = 0;
-      if (this.timer < 0) { this.target = randomSpot('penguin', this.W); this.setState('waddle'); }
+      if (this.timer < 0) { this.target = randomSpot('penguin', this.W, Math.sign(this.x - pond(this.W).cx)); this.setState('waddle'); }
     }
   }
 
@@ -786,7 +814,7 @@ export class Creature {
       p.walk += dt * TAU * (st === 'leave' ? 1.3 : 0.95);
       const sw = Math.sin(p.walk);
       p.liftL = Math.max(0, sw) * 26; p.liftR = Math.max(0, -sw) * 26;
-      p.rock = sw * 0.07; p.armL = 0.18 + 0.16 * sw; p.armR = 0.18 - 0.16 * sw; p.spread = 0;
+      p.rock = sw * 0.07; p.armL = 0.07 + 0.09 * sw; p.armR = 0.07 - 0.09 * sw; p.spread = 0; // a gentle arm swing
       if (Math.sign(prev) !== Math.sign(sw)) { // a heavy footfall
         const f = this.boxToWorld(sw > 0 ? 410 : 290, 650);
         this.world.particles.burst(f.x, f.y, [[0.92, 0.96, 1]], 14, { speed: 60, life: 0.7, size: 6, grav: 60 });
@@ -831,54 +859,67 @@ export class Creature {
 
   // -------------------------------------------------------------- Polar bear: sled down, wipe out, climb up
   startSled() {
-    const top = randomSpot('bear', this.W);
-    if (this.state !== 'climb') { this.x = top.x; this.y = top.y; }
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    this.target = { x: clamp(this.x + dir * rand(250, 550), this.W * 0.06, this.W * 0.94), y: rand(25, 110) };
-    this.facing = Math.sign(this.target.x - this.x) || 1; this.fx = this.facing;
+    if (this.state !== 'climb') { const top = randomSpot('bear', this.W); this.x = top.x; this.y = top.y; }
+    this.facing = 1; this.fx = 1; // the slope runs down to the right
+    this.stopX = this.W * SLED_HILL.foot + rand(60, 220); // how far it skids across the meadow before wiping out
     this.speed = 20;
     this.setState('sled');
   }
 
+  // Height and angle of the ground under the bear (the hill, then the flat meadow below it).
+  groundAt(x) {
+    const y = sledRidge(this.W, x), y2 = sledRidge(this.W, x + 4);
+    return { y, ang: Math.atan2(y2 - y, 4) };
+  }
+
   bear(dt) {
     const p = this.pose, st = this.state;
-    const ds = depthScale(this.y);
-    if (st === 'sled') {
-      this.speed = Math.min(300, this.speed + 140 * dt);
+    const ds = depthScale(SLED_HILL.baseY);
+    if (st === 'sled') { // whoosh down the slope, then skid across the meadow
+      const g = this.groundAt(this.x);
+      this.speed = clamp(this.speed + (-Math.sin(g.ang) * 420 - 40) * dt, 30, 340);
       p.wind = Math.min(1, this.speed / 180);
-      this.moveToward(this.target.x, this.target.y, this.speed * ds, dt);
-      this.rotZ = approach(this.rotZ, -0.14 * this.facing, 3, dt);
+      this.x += this.speed * ds * Math.cos(g.ang) * dt;
+      this.y = this.groundAt(this.x).y;
+      this.rotZ = approach(this.rotZ, g.ang, 8, dt); // lie along the slope
       this.hop = Math.abs(Math.sin(p.t * 11)) * 3 * p.wind;
       const tail = this.boxToWorld(120, 590);
-      for (let k = 0; k < 2; k++) this.world.particles.spawn(tail.x, tail.y, -this.facing * rand(20, 90), rand(20, 90), 0.92, 0.96, 1, { life: 0.8, size: rand(4, 8), grav: 120 });
-      if (Math.hypot(this.target.x - this.x, this.target.y - this.y) < 30) { this.vx = this.facing * this.speed * 0.5 * ds; this.setState('wipe'); }
-    } else if (st === 'wipe') { // tumble, then land in a puff of snow
-      const u = Math.min(1, this.stateT / 0.95);
-      this.x += this.vx * dt * (1 - u); this.y -= 20 * dt;
-      this.rotZ -= this.facing * dt * 11;
+      for (let k = 0; k < 2; k++) this.world.particles.spawn(tail.x, tail.y, -rand(20, 90), rand(20, 90), 0.92, 0.96, 1, { life: 0.8, size: rand(4, 8), grav: 120 });
+      if (this.x >= this.stopX) { this.vx = this.speed * 0.5 * ds; this.flipFrom = this.rotZ; this.setState('wipe'); }
+    } else if (st === 'wipe') { // catches an edge: a forward flip, and a face-plant in the snow
+      const u = Math.min(1, this.stateT / 0.95), e = u * u * (3 - 2 * u);
+      this.x += this.vx * dt * (1 - u);
+      this.rotZ = lerp(this.flipFrom, -(TAU + 0.55), e);
       this.hop = Math.sin(u * Math.PI) * 70 * ds;
       if (u >= 1) {
-        this.hop = 0; this.rotZ = this.facing * 1.75;
-        const c = this.boxToWorld(380, 420, false);
+        this.hop = 0; this.rotZ = -0.55; // the same pose, minus the full turn
+        const c = this.boxToWorld(560, 560, false);
         this.world.particles.burst(c.x, c.y, [[0.94, 0.97, 1]], 150, { speed: 210, life: 1.4, size: 9, grav: 90, drag: 1.5 });
         this.setState('dazed', 2.6);
       }
-    } else if (st === 'dazed') { // lying on its side, seeing stars
+    } else if (st === 'dazed') { // nose in the snow, seeing stars
       p.wind = 0;
       if (Math.random() < dt * 5) { const h = this.boxToWorld(560, 240, false); const a = rand(0, TAU); this.world.particles.spawn(h.x + Math.cos(a) * 30, h.y + 30, -Math.sin(a) * 40, Math.cos(a) * 20, 1, 0.9, 0.3, { life: 0.8, size: 8 }); }
       if (this.timer < 0) {
         this.rotZ = approach(this.rotZ, 0, 5, dt); this.hop = Math.abs(Math.sin(this.stateT * 6)) * 10 * ds;
-        if (Math.abs(this.rotZ) < 0.03) { this.rotZ = 0; this.hop = 0; this.target = randomSpot('bear', this.W); this.setState('climb'); }
+        if (Math.abs(this.rotZ) < 0.03) { this.rotZ = 0; this.hop = 0; this.target = randomSpot('bear', this.W); this.facing = -1; this.setState('climb'); }
       }
-    } else if (st === 'climb' || st === 'leave') { // trudge back up the hill, dragging the sled
+    } else if (st === 'climb') { // trudge back up the hill, dragging the sled
       p.wind = 0;
-      const arrived = this.moveToward(this.target.x, this.target.y, (st === 'leave' ? 60 : 30) * ds, dt);
-      this.fx = approach(this.fx, this.facing, 7, dt);
-      this.rotZ = approach(this.rotZ, 0.1 * this.facing, 3, dt);
+      const g = this.groundAt(this.x);
+      const sp = 34 * ds * (0.55 + 0.45 * Math.cos(g.ang) ** 2); // slower on the steep part
+      this.x = Math.max(this.target.x, this.x - sp * dt);
+      this.y = this.groundAt(this.x).y;
+      this.rotZ = approach(this.rotZ, g.ang + 0.08, 4, dt); // leaning into the climb
       this.hop = Math.abs(Math.sin(p.t * 4.5)) * 7 * ds;
-      if (arrived && st === 'climb') { this.hop = 0; this.setState('rest', rand(1.2, 3)); }
-    } else if (st === 'rest') {
-      this.rotZ = approach(this.rotZ, 0, 4, dt); this.hop = 0;
+      if (this.x <= this.target.x + 0.5) { this.hop = 0; this.setState('rest', rand(1.2, 3)); }
+    } else if (st === 'leave') {
+      p.wind = 0;
+      this.moveToward(this.target.x, this.target.y, 60 * ds, dt);
+      this.rotZ = approach(this.rotZ, 0, 3, dt);
+      this.hop = Math.abs(Math.sin(p.t * 4.5)) * 7 * ds;
+    } else if (st === 'rest') { // catch its breath at the top, then go again
+      this.rotZ = approach(this.rotZ, this.groundAt(this.x).ang * 0.5, 4, dt); this.hop = 0;
       if (this.timer < 0) this.startSled();
     } else this.startSled();
     this.updateSize();

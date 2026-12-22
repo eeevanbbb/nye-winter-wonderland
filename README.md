@@ -253,8 +253,9 @@ subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke s
 - **Penguin:** side-to-side waddle, alternating feet, flapping flippers, hops; at midnight they put on party hats and dance
 - **Ice skater:** glides on the pond, lifts the free leg, arms sway, scarf flutters, spins, leaves a sparkle trail
 - **Snow goose:** flapping wings, gliding, and V formations (each goose follows another, behind and to one side)
-- **Sledding polar bear:** zooms downhill toward you with its scarf streaming, wipes out in a tumble and a puff
-  of snow, lies there seeing stars, then trudges back up the hill with its sled and does it again
+- **Sledding polar bear:** zooms down the sledding hill on the left with its scarf streaming, skids across the
+  meadow, flips and face-plants in a puff of snow, lies there seeing stars, then trudges back up the hill with its
+  sled and does it again
 - **Ice-fishing otter:** sits by a hole in the pond ice. Something nibbles, it yanks the rod, and out comes a
   fish (it hops for joy and gobbles it) or a boot (it shakes its head and tosses it over its shoulder). Now and
   then it bounds off to a new fishing spot
@@ -267,7 +268,7 @@ subdivided mesh, and a per-creature rig bends the mesh, so every marker stroke s
 
 When there are lots of drawings, some wander off-screen for a while and come back later (lanterns shrink away
 into the distance instead; snowflakes stay away a while after they melt), so the scene never gets too crowded. Owls keep their distance from each
-other; only geese fly together. Nobody walks or skates over an otter's fishing hole.
+other; only geese fly together. Nobody walks or skates over an otter's fishing hole, and penguins and the polar bear keep off the ice.
 
 On the ceiling, creatures are drawn at different depths (nearer ones are bigger and pass in front), and the
 midnight fireworks burst all over the sky instead of launching from the ground.

@@ -9,6 +9,15 @@ export const ORDER = { bg: 0, hillTrees: 10, ground: 1000, bigTrees: 1700, perch
 export const hillY = (x) => HORIZON + 22 * Math.sin(x * 0.0031 + 2.0) + 14 * Math.sin(x * 0.0071 + 0.7);
 export const pond = (W) => ({ cx: W * 0.5, cy: 178, rx: W * 0.27, ry: 88 });
 export const inPond = (W, x, y, grow = 1) => { const p = pond(W); return ((x - p.cx) / (p.rx * grow)) ** 2 + ((y - p.cy) / (p.ry * grow)) ** 2 < 1; };
+// The sledding hill on the left of the meadow: its ridge rises from the meadow (baseY) at footX to a peak, and
+// stays high off the left edge. The polar bear sleds down its right-hand slope. (Same formula as the shader.)
+export const SLED_HILL = { peak: 0.1, foot: 0.38, baseY: 300, peakY: 545 };
+export function sledRidge(W, x) {
+  const h = SLED_HILL, px = W * h.peak, fx = W * h.foot;
+  if (x <= px) return h.peakY - 25 * ((px - x) / px) ** 2;
+  if (x >= fx) return h.baseY;
+  return h.baseY + (h.peakY - h.baseY) * (0.5 + 0.5 * Math.cos(Math.PI * (x - px) / (fx - px)));
+}
 
 export const COMMON_GLSL = /* glsl */`
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -20,11 +29,19 @@ export const COMMON_GLSL = /* glsl */`
   vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 `;
 
+const SLED_HILL_GLSL = Object.fromEntries(Object.entries(SLED_HILL).map(([k, v]) => [k, v.toFixed(3)]));
+
 const BG_FRAG = /* glsl */`
   uniform float uTime, uW, uDim;
   varying vec2 vPos;
   ${COMMON_GLSL}
 
+  float sledRidge(float x) {
+    float px = uW * ${SLED_HILL_GLSL.peak}, fx = uW * ${SLED_HILL_GLSL.foot};
+    if (x <= px) { float u = (px - x) / px; return ${SLED_HILL_GLSL.peakY} - 25.0 * u * u; }
+    if (x >= fx) return ${SLED_HILL_GLSL.baseY};
+    return ${SLED_HILL_GLSL.baseY} + (${SLED_HILL_GLSL.peakY} - ${SLED_HILL_GLSL.baseY}) * (0.5 + 0.5 * cos(3.14159265 * (x - px) / (fx - px)));
+  }
   float hill(float x) { return ${HORIZON.toFixed(1)} + 22.0 * sin(x * 0.0031 + 2.0) + 14.0 * sin(x * 0.0071 + 0.7); }
   float mountain(float x) { return 585.0 + 75.0 * sin(x * 0.0019 + 1.3) + 38.0 * sin(x * 0.0051 + 0.4) + 34.0 * (fbm(vec2(x * 0.006, 1.7)) - 0.5); }
 
@@ -110,6 +127,19 @@ const BG_FRAG = /* glsl */`
       }
     }
 
+    // the sledding hill (left), rising out of the meadow
+    float sr = sledRidge(p.x);
+    if (p.x < uW * ${SLED_HILL_GLSL.foot} && p.y < sr) {
+      float up = smoothstep(${SLED_HILL_GLSL.baseY} - 40.0, sr, p.y);                // 0 at the meadow, 1 at the ridge
+      vec3 hc = mix(vec3(0.25, 0.34, 0.6), vec3(0.34, 0.44, 0.72), up);
+      hc *= 0.93 + 0.14 * fbm(vec2(p.x * 0.006, p.y * 0.01));
+      hc += vec3(0.3, 0.38, 0.58) * smoothstep(10.0, 0.0, sr - p.y) * 0.35;           // moonlit ridge
+      vec2 gc2 = floor(p / 6.0);
+      float g2 = hash(gc2 + 41.0);
+      if (g2 > 0.985) hc += vec3(0.8, 0.9, 1.0) * pow(0.5 + 0.5 * sin(t * 2.5 + g2 * 90.0), 8.0) * 0.9;
+      col = mix(col, hc, smoothstep(${SLED_HILL_GLSL.baseY} - 40.0, ${SLED_HILL_GLSL.baseY} + 30.0, p.y) * smoothstep(${SLED_HILL_GLSL.baseY}, ${SLED_HILL_GLSL.baseY} + 45.0, sr));
+    }
+
     // vignette
     vec2 uv = p / vec2(uW, 1000.0);
     col *= 1.0 - 0.45 * pow(length((uv - 0.5) * vec2(1.1, 1.3)), 2.2);
@@ -176,6 +206,46 @@ export function spriteMesh(tex, w, h, order, tint = 0xffffff) {
   return m;
 }
 
+// ------------------------------------------------------------------ the moon's secret
+// Every minute or so, "E ♥ S" glints on the moon for a moment, with a few sparkles. Meant to be subtle.
+export class MoonNote {
+  constructor(scene) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '500 52px "Avenir Next", "Helvetica Neue", sans-serif';
+    ctx.shadowColor = 'rgba(190,215,255,0.8)'; ctx.shadowBlur = 5;
+    ctx.fillStyle = 'rgba(235,242,255,0.95)';
+    ctx.fillText('E \u2665 S', 128, 66);
+    const star = (x, y, r) => { // a four-point sparkle
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, rr = k % 2 ? r * 0.22 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+      ctx.closePath(); ctx.fill();
+    };
+    ctx.shadowBlur = 8;
+    star(40, 34, 13); star(222, 92, 11); star(206, 28, 8); star(58, 100, 7);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }));
+    this.mesh.renderOrder = ORDER.bg + 1;
+    scene.add(this.mesh);
+    this.next = 25 + Math.random() * 30; this.t0 = -1;
+  }
+  // x, y, r: the moon's centre and radius in world units
+  update(t, x, y, r, strength = 0.36) {
+    if (this.t0 < 0 && t > this.next) this.t0 = t;
+    let a = 0;
+    if (this.t0 >= 0) {
+      const u = (t - this.t0) / 3.2;
+      if (u >= 1) { this.t0 = -1; this.next = t + 50 + Math.random() * 25; }
+      else a = Math.pow(Math.sin(Math.PI * u), 2) * (0.75 + 0.25 * Math.sin(t * 17)); // a brief, twinkling glint
+    }
+    this.mesh.material.opacity = strength * a;
+    this.mesh.visible = a > 0.002;
+    this.mesh.position.set(x, y, 0); this.mesh.scale.set(r * 2.3, r * 1.15, 1);
+  }
+}
+
 // ------------------------------------------------------------------ snowfall
 function makeSnow(count, { size = [2, 5], speed = [18, 40], alpha = 0.8, order }) {
   const g = new THREE.BufferGeometry();
@@ -235,6 +305,7 @@ export class Backdrop {
     this.snowFront = makeSnow(110, { size: [5, 10], speed: [40, 70], alpha: 0.55, order: ORDER.frontSnow });
     scene.add(this.snowBack, this.snowFront);
     this.perches = [];
+    this.moonNote = new MoonNote(scene);
   }
 
   // (Re)build everything that depends on the view width.
@@ -251,6 +322,7 @@ export class Backdrop {
     for (let x = -20; x < W + 40; x += 45 + rnd() * 90) {
       const p = this.farPines[Math.floor(rnd() * this.farPines.length)];
       const h = 70 + rnd() * 90;
+      if (sledRidge(W, x) > hillY(x) - 4) continue; // hidden behind the sledding hill
       const m = spriteMesh(p.tex, h * p.aspect, h, ORDER.hillTrees, 0x8fa3cc);
       m.position.set(x, hillY(x) - 6 + h / 2 - h * 0.07, 0);
       this.trees.add(m);
@@ -281,6 +353,7 @@ export class Backdrop {
   }
 
   update(t, dim = 1) {
+    if (this.W) this.moonNote.update(t, this.W * 0.8, 845, 37);
     this.bg.material.uniforms.uTime.value = t;
     this.bg.material.uniforms.uDim.value = dim;
     this.snowBack.material.uniforms.uTime.value = t;

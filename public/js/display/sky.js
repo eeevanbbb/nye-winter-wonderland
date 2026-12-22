@@ -2,7 +2,7 @@
 // Pine tops reach in from every edge, an auroral corona swirls overhead, snow falls toward you,
 // and there's no up or down, so it reads from any side of the room.
 import * as THREE from 'three';
-import { ORDER, COMMON_GLSL, WORLD_VERT, makePine, spriteMesh } from './scene.js';
+import { ORDER, COMMON_GLSL, WORLD_VERT, makePine, spriteMesh, MoonNote } from './scene.js';
 
 const SKY_FRAG = /* glsl */`
   uniform float uTime, uW, uDim;
@@ -110,6 +110,7 @@ export class SkyBackdrop {
       vertexShader: WORLD_VERT, fragmentShader: SKY_FRAG, depthTest: false, depthWrite: false,
     }));
     this.bg.renderOrder = ORDER.bg;
+    this.moonNote = new MoonNote(scene);
     scene.add(this.bg);
     // Seen from below, pines are near-black silhouettes with just a little frost catching the light.
     const look = { dark: '#010407', mid: '#04101a', snowAmt: 0.3 };
@@ -165,6 +166,7 @@ export class SkyBackdrop {
   }
 
   update(t, dim = 1, dt = 0.016) {
+    if (this.W) this.moonNote.update(t, this.W * 0.2, 790, 29, 0.16); // the ceiling's bloom is stronger
     this.bg.material.uniforms.uTime.value = t;
     this.bg.material.uniforms.uDim.value = dim;
     this.snow.material.uniforms.uTime.value = t;
