@@ -144,6 +144,41 @@ for the party (Settings → Display & Brightness → Auto-Lock → Never), and k
 
 ![Scan station](docs/scan-station.jpg)
 
+### An iPad as a walk-up scan station (the NYE Scanner app)
+
+`ipad-app/` is a small iPad app for an unattended scan station. Guests walk up and hold their drawing to the
+iPad's **front camera**, like a mirror. The app finds the party laptop on the wifi by itself (no typing addresses),
+shows the scan page full screen with no buttons, keeps the screen awake, and reconnects on its own if the laptop
+restarts.
+
+**Install it (once, about 10 minutes):**
+1. On the iPad: **Settings → Privacy & Security → Developer Mode → on** (it restarts). If you don't see Developer
+   Mode, plug the iPad into the Mac first and open Xcode; it appears after that.
+2. Plug the iPad into the Mac with a cable and tap **Trust** on the iPad.
+3. Open `ipad-app/NYEScanner.xcodeproj` in Xcode.
+4. Click the **NYEScanner** project → **Signing & Capabilities** → **Team**: pick your Apple ID (**Add an
+   Account…** if it isn't there; a free Apple ID works). If Xcode says the bundle identifier is taken, change
+   `local.nye.scanner` to something unique, like `local.nye.scanner.yourname`.
+5. At the top of the window, choose your iPad as the run destination and press **▶ Run**.
+6. The first time, the iPad refuses to open it: **Settings → General → VPN & Device Management** → your Apple
+   ID → **Trust**. Then open **NYE Scanner**, and allow the camera and **local network** access when asked.
+
+With a free Apple ID the app works for **7 days**, then needs installing again (repeat step 5). Install it
+within a week of the party.
+
+**At the party:**
+1. Start the server on the laptop (`npm start`) and put the iPad on the same wifi.
+2. Open **NYE Scanner**. It shows "Looking for the party laptop…" for a moment, then the scanner.
+3. Lock the iPad to the app with **Guided Access**: **Settings → Accessibility → Guided Access → on** (set a
+   passcode), then in the app **triple-click** the top button (or the Home button) and tap **Start**. To get out,
+   triple-click again and enter the passcode.
+4. Stand the iPad up at about chest height, facing where guests will stand, plugged in, in good light.
+
+Hidden settings: **press and hold the top-left corner for three seconds**. There you can type the laptop's
+address by hand (if automatic finding doesn't work on your wifi), reload the scan page, or search again.
+
+The same walk-up mode works in any browser too: add `?kiosk=1&camera=front` to the scan address.
+
 ### 4. Guests draw and scan
 
 1. Colour the creature with bold markers and write a name in the box.
@@ -298,6 +333,7 @@ ceiling), and a bloom pass adds the glow.
 ```
 server.js                    Node server, no dependencies: static files, uploads, live events, HTTPS
 printed/                     PDFs made on the print page + printed-sheets.json (not in git)
+ipad-app/                    NYE Scanner, the walk-up iPad scan station (Xcode project; see above)
 templates*.pdf               Ready-to-print templates (winter = all ten, sky = the four flyers)
 public/
   index.html                 Control panel

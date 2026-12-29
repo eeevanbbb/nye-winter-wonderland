@@ -3,3 +3,7 @@ scans/
 certs/
 .DS_Store
 printed/
+
+# iPad app build output
+ipad-app/**/xcuserdata/
+ipad-app/build/

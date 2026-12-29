@@ -19,9 +19,17 @@ function say(text, sub = '') { $('msg').innerHTML = text + (sub ? `<small>${sub}
 // Phones and tablets start on the back camera (point it at the sheet); laptops use their webcam. The preview is
 // mirrored only for a camera that faces the person holding the sheet, like a laptop webcam or a phone's selfie
 // camera, so it moves like a mirror; the back camera shows the scene as it is. The ⇋ button still flips it.
+// ?camera=front or ?camera=back picks a camera. ?kiosk=1 is the walk-up mode the iPad scanner app uses: front
+// camera, no buttons, and the camera restarts by itself if it ever drops.
+const params = new URLSearchParams(location.search);
+const KIOSK = params.has('kiosk');
+const WANT = params.get('camera') || (KIOSK ? 'front' : '');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-const ASK = TOUCH ? 'Point the camera at a drawing' : 'Hold your drawing up to the camera';
-if (TOUCH) document.querySelector('footer .tips').textContent = 'Tip: lay the page flat in good light and fit all four corner squares in the picture.';
+const POINT = WANT === 'back' || (TOUCH && WANT !== 'front'); // guests point the camera at the sheet (vs. hold it up)
+const ASK = POINT ? 'Point the camera at a drawing' : 'Hold your drawing up to the camera';
+if (KIOSK) document.body.classList.add('kiosk');
+if (POINT) document.querySelector('footer .tips').textContent = 'Tip: lay the page flat in good light and fit all four corner squares in the picture.';
+else if (TOUCH || KIOSK) document.querySelector('footer .tips').textContent = 'Hold the page by its sides, facing the screen, with all four corner squares showing.';
 const setMirror = (on) => { video.classList.toggle('mirror', on); overlay.classList.toggle('mirror', on); };
 
 async function startCamera(deviceId) {
@@ -34,10 +42,11 @@ async function startCamera(deviceId) {
   try {
     if (video.srcObject) video.srcObject.getTracks().forEach((t) => t.stop());
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: TOUCH ? 'environment' : 'user' } }), width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
+      video: { ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: POINT ? 'environment' : 'user' } }), width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
     });
     video.srcObject = stream;
     const track = stream.getVideoTracks()[0], facing = track.getSettings().facingMode;
+    track.onended = () => setTimeout(() => startCamera(deviceId), 1000); // the camera dropped out: start it again
     setMirror(facing ? facing === 'user' : !(TOUCH || /back|rear|environment/i.test(track.label)));
     await video.play();
     const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
@@ -48,7 +57,8 @@ async function startCamera(deviceId) {
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
-    say('Camera blocked', 'allow camera access in the address bar, then reload');
+    say('Camera blocked', KIOSK ? 'allow camera access for this app in Settings' : 'allow camera access in the address bar, then reload');
+    if (KIOSK) setTimeout(() => startCamera(deviceId), 3000);
   }
 }
 $('cams').onchange = (e) => startCamera(e.target.value);
@@ -211,3 +221,6 @@ es.onerror = () => { $('dot').classList.remove('ok'); $('conn').textContent = 'r
 
 startCamera();
 keepAwake();
+if (KIOSK) document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !(video.srcObject?.getVideoTracks()[0]?.readyState === 'live')) startCamera();
+});

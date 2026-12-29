@@ -244,6 +244,19 @@ if (process.platform === 'darwin' && !process.env.NO_CAFFEINATE) {
   } catch { /* not available */ }
 }
 
+// Announce the scan station on the wifi (Bonjour), so the iPad app finds this laptop by itself.
+let bonjour = null;
+if (httpsOk && process.platform === 'darwin') {
+  try {
+    const ips = lanIPs();
+    bonjour = spawn('dns-sd', ['-R', 'NYE Winter Wonderland', '_nyescan._tcp', 'local', String(HTTPS_PORT), `ip=${ips[0] || ''}`, `ips=${ips.join(',')}`, `port=${HTTPS_PORT}`, 'path=/scan'], { stdio: 'ignore' });
+    bonjour.on('error', () => { bonjour = null; });
+  } catch { bonjour = null; }
+}
+const stopChildren = () => { try { bonjour?.kill(); } catch {} };
+process.on('exit', stopChildren);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { stopChildren(); process.exit(0); });
+
 const ip = lanIPs()[0] || 'localhost';
 console.log(`
 ❄️  NYE Winter Wonderland is running
@@ -256,5 +269,6 @@ ${httpsOk ? `
   Scan station (on another laptop on this wifi):
                       https://${ip}:${HTTPS_PORT}/scan
                       (click through the "not private" warning once: it's your own laptop)
-                      (a phone or iPad works too: it uses the back camera)` : ''}
+                      (a phone or iPad works too: it uses the back camera)
+                      (the iPad scanner app finds this laptop by itself)` : ''}
 ${awake ? '  ☕ Keeping this Mac awake while the server runs (Ctrl+C to stop).\n' : ''}`);
