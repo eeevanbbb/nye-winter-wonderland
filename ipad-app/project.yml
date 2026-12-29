@@ -1,6 +1,6 @@
 name: NYEScanner
 options:
-  bundleIdPrefix: local.nye
+  bundleIdPrefix: com.eeevanbbb
   deploymentTarget:
     iOS: "16.0"
 targets:
@@ -10,7 +10,8 @@ targets:
     sources: [Scanner]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: local.nye.scanner
+        PRODUCT_BUNDLE_IDENTIFIER: com.eeevanbbb.nyescanner
+        DEVELOPMENT_TEAM: SSVV96L8NH
         PRODUCT_NAME: NYE Scanner
         TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: "1.0"

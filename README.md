@@ -158,7 +158,7 @@ restarts.
 3. Open `ipad-app/NYEScanner.xcodeproj` in Xcode.
 4. Click the **NYEScanner** project → **Signing & Capabilities** → **Team**: pick your Apple ID (**Add an
    Account…** if it isn't there; a free Apple ID works). If Xcode says the bundle identifier is taken, change
-   `local.nye.scanner` to something unique, like `local.nye.scanner.yourname`.
+   `com.eeevanbbb.nyescanner` in `ipad-app/project.yml` to something unique.
 5. At the top of the window, choose your iPad as the run destination and press **▶ Run**.
 6. The first time, the iPad refuses to open it: **Settings → General → VPN & Device Management** → your Apple
    ID → **Trust**. Then open **NYE Scanner**, and allow the camera and **local network** access when asked.
