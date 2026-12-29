@@ -104,6 +104,13 @@ those pages count as new drawings. Use them only if you can't print from the pri
 
 On the projector laptop, open **`http://localhost:8080/display`** and press **F** for fullscreen.
 
+**Keeping it awake:** while `npm start` is running, the Mac won't go to sleep, dim its screen or start the
+screensaver (the server runs macOS's `caffeinate` until you press Ctrl+C), and the display page also asks the
+browser to keep the screen on. Three things it can't override, so check them before the party:
+- **Plug the laptop in.** On battery, macOS may still sleep or dim when the battery gets low.
+- **Don't close the lid** unless it's plugged in *and* connected to the projector (macOS's closed-lid mode).
+- **Turn off Low Power Mode** (System Settings → Battery), which can dim the screen anyway.
+
 ### Scenes: switching, or running two at once
 
 ![Control panel](docs/control-panel.jpg)
@@ -122,6 +129,13 @@ On the projector laptop, open **`http://localhost:8080/display`** and press **F*
 ### 3. Set up the scan station
 
 On the webcam laptop, open the **`https://…:8443/scan`** address printed by `npm start`.
+
+**A phone or iPad works too.** Open the same address in Safari or Chrome on any device on the same wifi. It uses
+the back camera, so guests lay their drawing down and point the camera at it. On a phone or tablet the preview is
+the right way round. It's only mirrored for a camera facing the person, like a laptop webcam or a selfie camera.
+The camera menu at the bottom switches between cameras, and **⇋** flips the preview if you ever want to. The page
+keeps the phone's screen from locking while it's open; if that doesn't work on your phone, turn Auto-Lock off
+for the party (Settings → Display & Brightness → Auto-Lock → Never), and keep it plugged in.
 
 - The first time, the browser warns that the connection isn't private. That's expected: the app makes its own
   certificate so the browser will allow camera access. Click **Advanced → Proceed**.
@@ -207,7 +221,8 @@ before it (in "Upgrade it" mode).
 - **Thick markers beat crayons, and crayons beat pencils.** Projectors wash out pale colours.
 - **Fingers off the corners.** Three of the four corner squares is enough, but four is more accurate.
 - **Test in the real room.** Check how bright the projector is against your wall before the party.
-- The scan page shows a mirror image, like a selfie camera. The **⇋** button flips it.
+- With a laptop webcam the scan page shows a mirror image, like a selfie camera; on a phone's back camera it
+  doesn't. The **⇋** button flips it either way.
 - If the corner dot on the scan page turns red, the scan laptop has lost its connection to the projector laptop.
   Check that both are on the same wifi. Some guest networks block devices from talking to each other.
 

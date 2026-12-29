@@ -5,7 +5,7 @@ import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SCENES, DEFAULT_SCENE } from './public/js/scenes.js';
 import { SERIAL, byKey } from './public/js/templates.js';
@@ -233,6 +233,17 @@ try {
   console.warn('⚠️  Could not start HTTPS (is openssl installed?):', e.message);
 }
 
+// Keep the Mac awake while the server runs: no sleeping, no dimming, no screensaver (until you stop it with
+// Ctrl+C). caffeinate exits by itself when this process does. Set NO_CAFFEINATE=1 to skip.
+let awake = false;
+if (process.platform === 'darwin' && !process.env.NO_CAFFEINATE) {
+  try {
+    const c = spawn('caffeinate', ['-d', '-i', '-m', '-u', '-w', String(process.pid)], { stdio: 'ignore' });
+    c.on('error', () => {});
+    awake = true;
+  } catch { /* not available */ }
+}
+
 const ip = lanIPs()[0] || 'localhost';
 console.log(`
 ❄️  NYE Winter Wonderland is running
@@ -244,5 +255,6 @@ console.log(`
 ${httpsOk ? `
   Scan station (on another laptop on this wifi):
                       https://${ip}:${HTTPS_PORT}/scan
-                      (click through the "not private" warning once: it's your own laptop)` : ''}
-`);
+                      (click through the "not private" warning once: it's your own laptop)
+                      (a phone or iPad works too: it uses the back camera)` : ''}
+${awake ? '  ☕ Keeping this Mac awake while the server runs (Ctrl+C to stop).\n' : ''}`);

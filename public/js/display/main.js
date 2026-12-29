@@ -12,6 +12,8 @@ import { Creature, assetsFromCanvas, loadCanvas, randomSpot, setSceneName } from
 import { byKey, drawMask } from '../templates.js';
 import { processScan } from '../pipeline.js';
 import { renderSheet, flatSheet } from '../demo.js';
+import { keepAwake } from '../wakelock.js';
+keepAwake(); // the projector laptop's screen shouldn't dim mid-party
 
 const params = new URLSearchParams(location.search);
 const CAP = Number(params.get('cap') || 40);

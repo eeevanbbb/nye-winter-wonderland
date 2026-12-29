@@ -1,5 +1,6 @@
 // Scan station: watches the webcam for a template sheet, captures when it's held still, uploads the cut-out.
 import { detectSheet, processScan, uploadScan } from './pipeline.js';
+import { keepAwake } from './wakelock.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), overlay = $('overlay'), octx = overlay.getContext('2d');
@@ -15,6 +16,14 @@ let lastKey = null, goneSince = 0, resultUntil = 0;
 function say(text, sub = '') { $('msg').innerHTML = text + (sub ? `<small>${sub}</small>` : ''); }
 
 // ------------------------------------------------------------------ camera
+// Phones and tablets start on the back camera (point it at the sheet); laptops use their webcam. The preview is
+// mirrored only for a camera that faces the person holding the sheet, like a laptop webcam or a phone's selfie
+// camera, so it moves like a mirror; the back camera shows the scene as it is. The ⇋ button still flips it.
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const ASK = TOUCH ? 'Point the camera at a drawing' : 'Hold your drawing up to the camera';
+if (TOUCH) document.querySelector('footer .tips').textContent = 'Tip: lay the page flat in good light and fit all four corner squares in the picture.';
+const setMirror = (on) => { video.classList.toggle('mirror', on); overlay.classList.toggle('mirror', on); };
+
 async function startCamera(deviceId) {
   if (!navigator.mediaDevices?.getUserMedia) {
     const httpsUrl = `https://${location.hostname}:8443${location.pathname}`;
@@ -25,15 +34,17 @@ async function startCamera(deviceId) {
   try {
     if (video.srcObject) video.srcObject.getTracks().forEach((t) => t.stop());
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
+      video: { ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: TOUCH ? 'environment' : 'user' } }), width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
     });
     video.srcObject = stream;
+    const track = stream.getVideoTracks()[0], facing = track.getSettings().facingMode;
+    setMirror(facing ? facing === 'user' : !(TOUCH || /back|rear|environment/i.test(track.label)));
     await video.play();
     const devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
     const current = stream.getVideoTracks()[0].getSettings().deviceId;
     $('cams').innerHTML = devices.map((d, i) => `<option value="${d.deviceId}" ${d.deviceId === current ? 'selected' : ''}>${d.label || 'Camera ' + (i + 1)}</option>`).join('');
     $('cams').style.display = devices.length > 1 ? '' : 'none';
-    say('Hold your drawing up to the camera', 'all four corner squares need to be visible');
+    say(ASK, 'all four corner squares need to be visible');
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -41,7 +52,7 @@ async function startCamera(deviceId) {
   }
 }
 $('cams').onchange = (e) => startCamera(e.target.value);
-$('mirrorBtn').onclick = () => { video.classList.toggle('mirror'); overlay.classList.toggle('mirror'); };
+$('mirrorBtn').onclick = () => setMirror(!video.classList.contains('mirror'));
 
 // ------------------------------------------------------------------ detection loop
 let lastDetect = 0;
@@ -94,7 +105,7 @@ function step(sheet, now) {
   if (!has) {
     history = [];
     setRing(0);
-    say(sheet.all > 0 ? 'Almost! Show all four corners' : 'Hold your drawing up to the camera', sheet.all > 0 ? 'hold it by the sides so your fingers don’t cover the squares' : 'all four corner squares need to be visible');
+    say(sheet.all > 0 ? 'Almost! Show all four corners' : ASK, sheet.all > 0 ? (TOUCH ? 'fit all four corner squares in the picture' : 'hold it by the sides so your fingers don’t cover the squares') : 'all four corner squares need to be visible');
     state = 'search';
     return;
   }
@@ -199,3 +210,4 @@ es.onopen = () => { $('dot').classList.add('ok'); $('conn').textContent = 'conne
 es.onerror = () => { $('dot').classList.remove('ok'); $('conn').textContent = 'reconnecting…'; };
 
 startCamera();
+keepAwake();
