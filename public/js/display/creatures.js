@@ -173,6 +173,7 @@ export async function loadCanvas(url) {
 
 // Creatures whose limbs swing far get a "torn" mesh: every triangle belongs to exactly one part and moves
 // rigidly with it, so a raised arm doesn't drag a smear of body along with it.
+const DEER_BELLY = 452; // below this, each leg is its own part
 const BIG_ARM_INNER = [[226, 262], [226, 279], [217, 320], [211, 380], [204, 440], [198, 494], [198, 540]];
 const bigArmInner = (y) => { // x of the inner edge of Bigfoot's left arm at height y
   for (let i = 1; i < BIG_ARM_INNER.length; i++) if (y <= BIG_ARM_INNER[i][1]) { const [x0, y0] = BIG_ARM_INNER[i - 1], [x1, y1] = BIG_ARM_INNER[i]; return x0 + ((x1 - x0) * (y - y0)) / (y1 - y0); }
