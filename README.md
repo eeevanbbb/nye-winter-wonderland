@@ -197,7 +197,7 @@ clock shows in the corner (toggle it with **C**). The last 10 seconds are a big 
 fireworks show.
 
 **Do a dry run beforehand:** press **M** on the display (or "Test midnight" in the control panel) to run the
-countdown 15 seconds from now.
+countdown 65 seconds from now.
 
 ## Controls
 
@@ -207,7 +207,7 @@ countdown 15 seconds from now.
 |---|---|
 | **F** | Fullscreen |
 | **D** | Add a demo creature with the full entrance (**Shift+D** adds one quietly) |
-| **M** | Test midnight: countdown starts in 15 s |
+| **M** | Test midnight: midnight in 65 s |
 | **C** | Show/hide the corner countdown clock |
 | **X** | Send every creature away. They stay away after a reload; new drawings still arrive. Same as "Clear the wall" in the control panel |
 | **B** | Bring everyone back. Same as "Bring back all drawings" in the control panel |
