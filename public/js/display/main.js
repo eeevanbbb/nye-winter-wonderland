@@ -304,13 +304,13 @@ const midnight = (() => {
   function update(dt) {
     const remaining = (target - Date.now()) / 1000;
     // corner clock, last 3 hours
-    if (clockOn && remaining > 0 && remaining < 3 * 3600) {
+    if (clockOn && remaining > 60 && remaining < 3 * 3600) { // the big countdown takes over for the last minute
       const s = Math.ceil(remaining), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
       el.clock.textContent = `${YEAR} in ${h ? h + ':' : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(sec).padStart(2, '0')}`;
       el.clock.classList.add('on');
     } else el.clock.classList.remove('on');
     // big countdown
-    if (remaining > 0 && remaining <= 10) {
+    if (remaining > 0 && remaining <= 60) {
       const n = Math.ceil(remaining);
       if (el.count.dataset.n !== String(n)) {
         el.count.dataset.n = n; el.count.textContent = n;
@@ -415,7 +415,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   if (k === 'd') addDemo(undefined, !e.shiftKey);
-  if (k === 'm') midnight.test(15);
+  if (k === 'm') midnight.test(65);
   if (k === 'c') midnight.toggleClock();
   if (k === 'x') fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cmd: 'clear' }) }).catch(clearAll);
   if (k === 'b') fetch('/api/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cmd: 'restore' }) }).catch(restoreAll);
